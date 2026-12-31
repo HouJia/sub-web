@@ -1,6 +1,6 @@
 <template>
   <details v-if="record" class="restore" @toggle="!$event.target.open && clear()">
-    <summary>找回原链接 · 已登记的外出工作版</summary>
+    <summary>找回原链接 · 已登记的出门在外强化版</summary>
     <p>换机或重装时，填写当初登记的节点订阅和家庭 SOCKS5，找回同一条链接。这里无法创建新链接。输入留在本页，恢复后请将链接粘贴到自己的客户端。</p>
     <label>节点订阅<input v-model="source" type="password" autocomplete="off" /></label>
     <label>家庭 SOCKS5<input v-model="home" type="password" autocomplete="off" /></label>

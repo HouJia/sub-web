@@ -1,10 +1,10 @@
 <template>
   <details v-if="enabled" class="local-profile">
-    <summary>生成订阅链接 · 外出工作版 / 家庭日用版</summary>
+    <summary>生成订阅链接 · 出门在外强化版 / 家庭日用版</summary>
     <p>新设备想继续用原来的链接？请用下方「找回原链接」。换节点或要创建独立链接时再用这里。</p>
     <label>1 选择版本
       <select v-model="edition" :disabled="busy" @change="home = ''">
-        <option value="work">外出工作版</option>
+        <option value="work">出门在外强化版</option>
         <option value="home">家庭日用版</option>
       </select>
     </label>
@@ -14,11 +14,11 @@
     <label>也可选择节点 YAML 文件，和链接二选一
       <input type="file" accept=".yaml,.yml" aria-label="节点配置文件" @change="file = $event.target.files[0]" />
     </label>
-    <el-input v-if="edition === 'work'" v-model="home" type="password" autocomplete="off" placeholder="家庭 SOCKS5 链接（工作版必填）" />
+    <el-input v-if="edition === 'work'" v-model="home" type="password" autocomplete="off" placeholder="家庭 SOCKS5 链接（强化版必填）" />
     <p>3 验证发布权限。粘贴已登记的原订阅链接，无需另设密码。原链接仅在本页用于计算凭证。</p>
     <el-input v-model="admin" type="password" autocomplete="off" placeholder="原终端订阅链接（可在下方找回）" />
-    <p>节点来源及工作版家庭凭据保存在本站。持有新链接的人能读取配置，请私密保存。</p>
-    <el-button type="primary" :disabled="busy || !admin || (edition === 'work' && !home.trim()) || (Boolean(file) === Boolean(source))" @click="publish">生成{{ edition === 'home' ? '家庭日用版' : '外出工作版' }}订阅链接</el-button>
+    <p>节点来源及强化版家庭凭据保存在本站。持有新链接的人能读取配置，请私密保存。</p>
+    <el-button type="primary" :disabled="busy || !admin || (edition === 'work' && !home.trim()) || (Boolean(file) === Boolean(source))" @click="publish">生成{{ edition === 'home' ? '家庭日用版' : '出门在外强化版' }}订阅链接</el-button>
     <el-input v-model="link" type="password" autocomplete="off" placeholder="新订阅链接或待撤销的链接" />
     <el-button :disabled="!link" @click="copy">复制新订阅</el-button>
     <el-button :disabled="busy || !link || !admin" @click="revoke">撤销此链接</el-button>
@@ -26,7 +26,7 @@
   </details>
   <details class="local-file">
     <summary>高级 · 导出一次性 YAML 文件</summary>
-    <p>仅供已有 Clash 配置、想离线导入的人使用。选择可信的 YAML，可选添加回家线路，再把下载文件导入客户端。文件含凭据，不上传、不自动更新，也不包含完整工作版策略。</p>
+    <p>仅供已有 Clash 配置、想离线导入的人使用。选择可信的 YAML，可选添加回家线路，再把下载文件导入客户端。文件含凭据，不上传、不自动更新，也不包含完整强化版策略。</p>
     <input type="file" accept=".yaml,.yml" aria-label="本机配置文件" @change="localFile = $event.target.files[0]" />
     <el-input v-model="localHome" type="password" autocomplete="off" placeholder="可选家庭 SOCKS5 链接" />
     <el-button :disabled="!localFile" @click="download">下载 YAML 文件</el-button>
