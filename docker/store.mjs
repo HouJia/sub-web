@@ -1,0 +1,51 @@
+import { createServer } from 'node:http'
+import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
+import { readFileSync, writeFileSync, unlinkSync, readdirSync, renameSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+
+export function storage(root, digest) {
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw Error('Missing publishing key')
+  return createServer(async (req, res) => {
+    const send = (code, data = '') => {
+      res.writeHead(code, { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store', 'Content-Disposition': 'attachment; filename="terminal.yaml"' })
+      res.end(data)
+    }
+    try {
+      const match = /^\/(?:subw\/)?profiles\/v1\/([A-Za-z0-9_-]{43}\.yaml)?$/.exec(req.url)
+      if (!match) return send(404)
+      const file = match[1] && root + '/' + match[1]
+      if (req.method === 'GET' && file) return send(200, readFileSync(file))
+      const key = createHash('sha256').update(req.headers.authorization || '').digest()
+      if (!timingSafeEqual(key, Buffer.from(digest, 'hex'))) return send(403)
+      if (req.method === 'DELETE' && file) {
+        unlinkSync(file)
+        return send(204)
+      }
+      if (req.method !== 'POST' || file || req.headers['content-type'] !== 'application/octet-stream') return send(405)
+      const chunks = []
+      let size = 0
+      for await (const chunk of req) {
+        if ((size += chunk.length) > 4000000) return send(413)
+        chunks.push(chunk)
+      }
+      const body = Buffer.concat(chunks)
+      if (!/^rules:/m.test(body.toString()) || !/^proxy-groups:/m.test(body.toString())) return send(400)
+      if (readdirSync(root).length >= 100) return send(507)
+      const id = randomBytes(32).toString('base64url') + '.yaml'
+      const path = root + '/' + id
+      writeFileSync(path + '.tmp', body, { mode: 0o600, flag: 'wx' })
+      renameSync(path + '.tmp', path)
+      send(201, id)
+    } catch (e) {
+      if (!res.headersSent) send(e.code === 'ENOENT' ? 404 : 500)
+    }
+  })
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const key = readFileSync('/etc/subweb/publish.sha256','utf8').trim()
+  process.setgroups([])
+  process.setgid(101)
+  process.setuid(101)
+  storage('/var/lib/subweb', key).listen(18531, '127.0.0.1')
+}

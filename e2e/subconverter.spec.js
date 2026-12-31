@@ -250,3 +250,24 @@ test('已登记订阅仅在本页恢复，输入和结果不出现在请求或�
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|terminal-profile/)
   expect(leaks).toEqual([])
 })
+
+test('受控发布和撤销使用同源地址且不发送原终端链接', async ({page}) => {
+  await page.route('**/config.js', r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PUBLISH:true,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
+  await page.reload()
+  const seen=[]
+  const id='a'.repeat(43)+'.yaml'
+  await page.route('**/profiles/v1/**',async r=>{
+    const q=r.request()
+    seen.push([q.method(),JSON.stringify([q.headers(),q.postData(),q.url()]).includes('terminal-profile'),q.headers().authorization?.length])
+    await r.fulfill(q.method()==='POST'?{status:201,body:id}:{status:204})
+  })
+  await page.locator('.local-profile summary').click()
+  await page.locator('.local-profile input[type=file]').setInputFiles({name:'test.yaml',mimeType:'text/yaml',buffer:Buffer.from('proxy-groups: []\nrules: ["MATCH,DIRECT"]\n')})
+  await page.getByPlaceholder(/原终端订阅/).fill('https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml')
+  await page.getByText('生成私有订阅',{exact:true}).click()
+  await expect(page.getByPlaceholder(/待撤销/)).toHaveValue(new URL('/subw/profiles/v1/'+id,page.url()).href)
+  page.once('dialog',d=>d.accept())
+  await page.getByText('撤销此链接',{exact:true}).click()
+  await expect(page.getByText(/已撤销。/)).toBeVisible()
+  expect(seen).toEqual([['POST',false,71],['DELETE',false,71]])
+})
