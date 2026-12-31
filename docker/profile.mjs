@@ -37,6 +37,27 @@ export function render(bundle, input) {
     if (group.use?.includes(base)) group.use = Object.keys(config['proxy-providers'])
     if (group.use && !group.proxies?.length) requireValid(group['empty-fallback'] === 'REJECT')
   }
+  // 与转换器共用已核实的过滤条件。任一来源未知时保留动态组。
+  const snapshots = sources.map(url=>bundle.inventory?.[createHash('sha256').update(url).digest('hex')])
+  if (!nodes.length && snapshots.length && snapshots.every(Boolean)) {
+    const empty = new Set(groups.filter(g=>g.use?.length && !g.proxies?.length && g.filter &&
+      snapshots.every(s=>s[g.name]===g.filter)).map(g=>g.name))
+    for (const name of empty) {
+      if (config.rules.some(rule=>rule.includes(name)) ||
+          groups.some(g=>g.type==='relay' && g.proxies?.includes(name))) empty.delete(name)
+    }
+    config['proxy-groups']=groups.filter(g=>!empty.has(g.name))
+    for (const group of config['proxy-groups']) {
+      if (!group.proxies?.some(name=>empty.has(name))) continue
+      group.proxies=group.proxies.filter(name=>!empty.has(name))
+      if (!group.proxies.length) {
+        if (group.use?.length) {
+          delete group.proxies
+          group['empty-fallback']='REJECT'
+        } else group.proxies=['REJECT']
+      }
+    }
+  }
   if (home) {
     const u = new URL(home)
     const server = u.hostname.replace(/^\[|\]$/g,'')
