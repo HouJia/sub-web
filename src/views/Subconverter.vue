@@ -17,7 +17,7 @@
               </el-form-item>
               <el-form-item label="订阅链接:">
                 <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3"
-                  :placeholder="personal ? '默认使用当前节点订阅，输入可替换' : '支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
+                  :placeholder="personal ? '默认使用当前节点订阅，可输入个人简称或替换链接' : '支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
                 <el-radio v-model="edition" value="home" :disabled="publishing">家庭日用版</el-radio>
@@ -461,8 +461,10 @@ export default {
         this.$message.warning('请选择出门在外强化版，在家庭 SOCKS5 输入框填写')
         return false
       }
-      const url = this.makeUrl(this.form, this.advanced, this.customParams)
-      if (this.edition === 'work' || (this.personal && !this.form.sourceSubUrl.trim())) {
+      const alias = /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim())
+      if (alias && !this.personal) return this.$message.warning('个人简称需要先授权此浏览器')
+      const url = alias ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
+      if (alias || this.edition === 'work' || (this.personal && !this.form.sourceSubUrl.trim())) {
         if (!this.personal && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
         this.generatedLinks.setLongUrl('')
         if (this.form.clientType !== 'clash' || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
@@ -616,7 +618,7 @@ export default {
 
     // 表单相关方法
     saveSubUrl() {
-      if (this.edition !== 'work' && !/socks5?:/i.test(this.form.sourceSubUrl)) saveSubscriptionUrl(this.form);
+      if (this.edition !== 'work' && !/^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) && !/socks5?:/i.test(this.form.sourceSubUrl)) saveSubscriptionUrl(this.form);
     },
 
     addCustomParam() {

@@ -33,25 +33,30 @@ export function storage(root, digest) {
         }
         if (!/^ticket=[a-z0-9]{64}$/.test(text)) return send(403)
         const ticket = root + '/ticket-' + sha(text.slice(7))
+        let grant
         try {
-          const expires = Number(readFileSync(ticket,'utf8'))
+          grant = JSON.parse(readFileSync(ticket,'utf8'))
+          const {expires, aliases} = grant
+          if (!Array.isArray(aliases) || !aliases.length || !aliases.every(a=>typeof a==='string' && /^[a-z][a-z0-9_-]{1,31}$/.test(a))) return send(403)
           unlinkSync(ticket)
           if (!(Date.now() < expires && expires <= Date.now()+300000)) return send(403)
         } catch { return send(403) }
         const session = randomBytes(32).toString('hex')
-        writeFileSync(root+'/device-'+sha(session),String(Date.now()+90*86400000),{mode:0o600,flag:'wx'})
+        writeFileSync(root+'/device-'+sha(session),JSON.stringify({expires:Date.now()+90*86400000,aliases:grant.aliases}),{mode:0o600,flag:'wx'})
         res.writeHead(303,{'Cache-Control':'no-store',Location:'/subw/',
           'Set-Cookie':'__Secure-subweb='+session+'; Path=/subw/profiles/v1/; HttpOnly; Secure; SameSite=Strict; Max-Age=7776000'})
         return res.end()
       }
+      let grant
       const personal = !file && req.headers['x-subweb-defaults'] === '1'
       if (personal) {
         if (req.headers['sec-fetch-site'] !== 'same-origin') return send(403)
         const session = /(?:^|; *)__Secure-subweb=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')
         try {
-          if (!session || !(Number(readFileSync(root+'/device-'+sha(session[1]),'utf8'))>Date.now())) return send(req.method === 'GET' ? 200 : 403)
+          grant = session && JSON.parse(readFileSync(root+'/device-'+sha(session[1]),'utf8'))
+          if (!grant || !(grant.expires>Date.now())) return send(req.method === 'GET' ? 200 : 403)
           if (req.method === 'GET') {
-            readFileSync(root+'/defaults.json')
+            readFileSync(root+'/accounts.json')
             return send(204)
           }
         } catch { return send(req.method === 'GET' ? 200 : 403) }
@@ -74,9 +79,13 @@ export function storage(root, digest) {
       let body = Buffer.concat(chunks)
       if (dynamic) {
         if (personal) {
-          const defaults = JSON.parse(readFileSync(root+'/defaults.json','utf8'))
+          const accounts = JSON.parse(readFileSync(root+'/accounts.json','utf8'))
           try {
-            const {edition,sources,nodes,home} = JSON.parse(body)
+            const {edition,sources,nodes,home,alias=''} = JSON.parse(body)
+            const id = alias || grant.aliases[0]
+            if (!grant.aliases.includes(id) || !Object.hasOwn(accounts,id)) return send(403)
+            const defaults = accounts[id]
+            if (edition==='work' && !home && !defaults.home) return send(422)
             if (!Array.isArray(sources) || !Array.isArray(nodes) || typeof home !== 'string') return send(400)
             body = JSON.stringify({edition,nodes,sources:sources.length || nodes.length ? sources : [defaults.source],
               home:edition === 'work' ? home || defaults.home : ''})

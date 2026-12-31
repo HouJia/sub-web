@@ -25,7 +25,8 @@ export async function homeSubscription(source, home, conversion, authorize, pers
     headers.Authorization = Authorization
   }
   const options = {redirect:'error',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'}
-  let sources = source.split(/[|\n]/).map(x=>x.trim()).filter(Boolean)
+  const alias = personal && /^[a-z][a-z0-9_-]{1,31}$/i.test(source) ? source.toLowerCase() : ''
+  let sources = alias ? [] : source.split(/[|\n]/).map(x=>x.trim()).filter(Boolean)
   let nodes = []
   if (!sources.every(x=>/^https:\/\//i.test(x))) {
     const url = new URL(conversion, location.href)
@@ -39,7 +40,9 @@ export async function homeSubscription(source, home, conversion, authorize, pers
     nodes = data.proxies || []
   }
   const r = await fetch('/subw/profiles/v1/',{...options,credentials:personal?'same-origin':'omit',method:'POST',headers,
-    body:JSON.stringify({sources,nodes,home,edition})})
+    body:JSON.stringify({sources,nodes,home,edition,alias})})
+  if (personal && r.status === 403) throw Error('请检查个人简称或浏览器授权')
+  if (r.status === 422) throw Error('请填写该用户的家庭 SOCKS5，或选择家庭日用版')
   if (r.status !== 201) throw Error('发布失败，请核对权限、订阅源与家庭入口')
   const id = await r.text()
   if (!/^[A-Za-z0-9_-]{43}\.yaml$/.test(id)) throw Error('发布结果异常')
