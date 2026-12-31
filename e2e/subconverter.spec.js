@@ -230,3 +230,23 @@ test('家庭入口不写入转换链接', async ({ page }) => {
   await expect(page.getByText(/家庭节点请在下方/)).toBeVisible()
   await expect(linkInput(page, '定制订阅:')).toHaveValue('')
 })
+
+test('已登记订阅仅在本页恢复，输入和结果不出现在请求或缓存中', async ({page}) => {
+  const {seal}=await import('../src/utils/recoverProfile.mjs')
+  const source='https://example.org/private-canary'
+  const home='socks5://demo:secret-canary@home.example.org:1080'
+  const link='https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml'
+  const record=await seal(source,home,link)
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PRIVATE_PROFILE:record,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
+  await page.reload()
+  const leaks=[]
+  page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(r.postData()||'')))leaks.push(true)})
+  await page.getByText('恢复私有订阅 · 终端应用分流').click()
+  await page.getByLabel('节点订阅',{exact:true}).fill(source)
+  await page.getByLabel('家庭 SOCKS5',{exact:true}).fill(home)
+  await page.getByText('恢复并复制订阅链接').click()
+  await expect(page.getByText(/已复制。链接包含/)).toBeVisible()
+  expect(await clipboard(page)).toBe(link)
+  expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|terminal-profile/)
+  expect(leaks).toEqual([])
+})

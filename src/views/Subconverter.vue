@@ -201,6 +201,7 @@
               </el-form-item>
             </el-form>
           </el-container>
+          <RecoverProfile />
           <LocalProfile />
         </el-card>
       </el-col>
@@ -263,6 +264,7 @@ import { ShortUrlService, shortLinksEnabled, shortLinkNotice } from '@/services/
 import { ConfigUploadService } from '@/services/configUploadService';
 
 // 导入组件
+import RecoverProfile from '@/components/RecoverProfile.vue';
 import LocalProfile from '@/components/LocalProfile.vue';
 import ConfigUploadDialog from '@/components/ConfigUploadDialog.vue';
 import UrlParseDialog from '@/components/UrlParseDialog.vue';
@@ -271,6 +273,7 @@ export default {
   name: 'Subconverter',
   components: {
     LocalProfile,
+    RecoverProfile,
     ConfigUploadDialog,
     UrlParseDialog,
     MagicStick,

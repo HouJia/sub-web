@@ -19,3 +19,11 @@ window.__SUB_WEB_CONFIG__ = {
   VITE_CACHE_TTL: "$(escape "${VITE_CACHE_TTL:-}")"
 }
 EOF
+
+# 仅加载管理员挂载的加密记录，未配置则不呈现恢复入口。
+if [ -f /etc/subweb/profile.json ]; then
+  record=$(cat /etc/subweb/profile.json)
+  printf '%s' "$record" | grep -Eq '^\{"salt":"[A-Za-z0-9+/=]+","iv":"[A-Za-z0-9+/=]+","data":"[A-Za-z0-9+/=]+"\}$' || exit 1
+  [ "$(printf '%s' "$record" | wc -l)" -eq 0 ] || exit 1
+  printf 'window.__SUB_WEB_CONFIG__.PRIVATE_PROFILE=%s;\n' "$record" >> /usr/share/nginx/html/config.js
+fi
