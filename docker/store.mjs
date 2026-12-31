@@ -1,3 +1,5 @@
+import { render } from './profile.mjs'
+const prefix = 'profile-v2\n'
 import { createServer } from 'node:http'
 import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, unlinkSync, readdirSync, renameSync } from 'node:fs'
@@ -15,22 +17,32 @@ export function storage(root, digest) {
       const match = /^\/(?:subw\/)?profiles\/v1\/([A-Za-z0-9_-]{43}\.yaml)?$/.exec(req.url)
       if (!match) return send(404)
       const file = match[1] && root + '/' + match[1]
-      if (req.method === 'GET' && file) return send(200, readFileSync(file))
+      const generate = recipe => render(JSON.parse(readFileSync(root+'/policy.json','utf8')),JSON.parse(recipe))
+      if (req.method === 'GET' && file) {
+        const saved = readFileSync(file,'utf8')
+        if (!saved.startsWith(prefix)) return send(200,saved)
+        try { return send(200,generate(saved.slice(prefix.length))) } catch { return send(503) }
+      }
       const key = createHash('sha256').update(req.headers.authorization || '').digest()
       if (!timingSafeEqual(key, Buffer.from(digest, 'hex'))) return send(403)
       if (req.method === 'DELETE' && file) {
         unlinkSync(file)
         return send(204)
       }
-      if (req.method !== 'POST' || file || req.headers['content-type'] !== 'application/octet-stream') return send(405)
+      const dynamic = req.headers['content-type'] === 'application/json'
+      if (req.method !== 'POST' || file || !dynamic && req.headers['content-type'] !== 'application/octet-stream') return send(405)
       const chunks = []
       let size = 0
       for await (const chunk of req) {
         if ((size += chunk.length) > 4000000) return send(413)
         chunks.push(chunk)
       }
-      const body = Buffer.concat(chunks)
-      if (!/^rules:/m.test(body.toString()) || !/^proxy-groups:/m.test(body.toString())) return send(400)
+      let body = Buffer.concat(chunks)
+      if (dynamic) {
+        try { generate(body) } catch (e) { return send(e.code === 'ENOENT' ? 503 : 400) }
+        body = prefix+body.toString()
+      } else
+      if (body.toString().startsWith(prefix) || !/^rules:/m.test(body.toString()) || !/^proxy-groups:/m.test(body.toString())) return send(400)
       if (readdirSync(root).length >= 100) return send(507)
       const id = randomBytes(32).toString('base64url') + '.yaml'
       const path = root + '/' + id

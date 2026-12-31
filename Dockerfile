@@ -11,7 +11,8 @@ FROM nginx:stable-alpine
 COPY --from=runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=runtime /usr/lib/libstdc++.so.6* /usr/lib/
 COPY --from=runtime /usr/lib/libgcc_s.so.1 /usr/lib/
-COPY docker/store.mjs /opt/store.mjs
+COPY --from=build /app/node_modules/js-yaml /opt/node_modules/js-yaml
+COPY docker/store.mjs docker/profile.mjs /opt/
 RUN node --version
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.subw.conf /etc/nginx/conf.d/default.conf

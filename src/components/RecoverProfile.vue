@@ -1,6 +1,6 @@
 <template>
   <details v-if="record" class="restore" @toggle="!$event.target.open && clear()">
-    <summary>恢复私有订阅 · 终端应用分流</summary>
+    <summary>恢复私有订阅 · 外出工作版</summary>
     <p>仅适用于已登记的节点订阅与家庭入口。输入留在本页，恢复后请将链接粘贴到自己的客户端。</p>
     <label>节点订阅<input v-model="source" type="password" autocomplete="off" /></label>
     <label>家庭 SOCKS5<input v-model="home" type="password" autocomplete="off" /></label>
