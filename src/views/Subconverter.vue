@@ -201,8 +201,8 @@
               </el-form-item>
             </el-form>
           </el-container>
-          <RecoverProfile />
           <LocalProfile />
+          <RecoverProfile />
         </el-card>
       </el-col>
     </el-row>

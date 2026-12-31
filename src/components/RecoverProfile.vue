@@ -1,7 +1,7 @@
 <template>
   <details v-if="record" class="restore" @toggle="!$event.target.open && clear()">
-    <summary>恢复私有订阅 · 外出工作版</summary>
-    <p>仅适用于已登记的节点订阅与家庭入口。输入留在本页，恢复后请将链接粘贴到自己的客户端。</p>
+    <summary>找回原链接 · 已登记的外出工作版</summary>
+    <p>换机或重装时，填写当初登记的节点订阅和家庭 SOCKS5，找回同一条链接。这里无法创建新链接。输入留在本页，恢复后请将链接粘贴到自己的客户端。</p>
     <label>节点订阅<input v-model="source" type="password" autocomplete="off" /></label>
     <label>家庭 SOCKS5<input v-model="home" type="password" autocomplete="off" /></label>
     <el-button :disabled="!source || !home || busy" @click="restore">恢复并复制订阅链接</el-button>
