@@ -19,6 +19,16 @@
                 <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3"
                   placeholder="支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
+              <el-form-item label="订阅版本:">
+                <el-radio v-model="edition" value="home" :disabled="publishing">家庭日用版</el-radio>
+                <el-radio v-model="edition" value="work" :disabled="publishing">出门在外强化版（工作）</el-radio>
+              </el-form-item>
+              <el-form-item v-if="edition === 'work'" label="家庭 SOCKS5:">
+                <el-input v-model="home" type="password" autocomplete="off" clearable
+                  :disabled="publishing || !secureHome" placeholder="粘贴家庭旁路由的 socks5:// 链接" />
+                <small v-if="!secureHome">家庭入口需要 HTTPS，请用本站安全地址打开。</small>
+                <small v-else-if="home">已启用出门在外强化版。家庭入口仅用于本站私有订阅。</small>
+              </el-form-item>
               <el-form-item label="客户端:">
                 <el-select v-model="form.clientType" style="width: 100%">
                   <el-option v-for="(v, k) in options.clientTypes" :key="k" :label="k" :value="v"></el-option>
@@ -201,8 +211,6 @@
               </el-form-item>
             </el-form>
           </el-container>
-          <LocalProfile />
-          <RecoverProfile />
         </el-card>
       </el-col>
     </el-row>
@@ -246,6 +254,7 @@ import {
 import { CONSTANTS } from '@/config/constants';
 import { CLIENT_TYPES } from '@/config/client-types';
 import { SUBSCRIPTION_FETCH_UA_OPTIONS } from '@/config/subscription-fetch-ua';
+import { homeSubscription } from '@/utils/homeSubscription.mjs'
 import { REMOTE_CONFIGS, HOUJIA_DEFAULT_REMOTE_CONFIG } from '@/config/remote-configs';
 
 // 导入Composables
@@ -264,16 +273,12 @@ import { ShortUrlService, shortLinksEnabled, shortLinkNotice } from '@/services/
 import { ConfigUploadService } from '@/services/configUploadService';
 
 // 导入组件
-import RecoverProfile from '@/components/RecoverProfile.vue';
-import LocalProfile from '@/components/LocalProfile.vue';
 import ConfigUploadDialog from '@/components/ConfigUploadDialog.vue';
 import UrlParseDialog from '@/components/UrlParseDialog.vue';
 
 export default {
   name: 'Subconverter',
   components: {
-    LocalProfile,
-    RecoverProfile,
     ConfigUploadDialog,
     UrlParseDialog,
     MagicStick,
@@ -293,6 +298,10 @@ export default {
 
       // 状态
       backendVersion: "",
+      home: '',
+      edition: 'home',
+      secureHome: typeof window !== 'undefined' && window.isSecureContext,
+      publishing: false,
       generatedLinks: useGeneratedLinks(),
       uploading: false,
       parsing: false,
@@ -351,7 +360,7 @@ export default {
     },
 
     canGenerateUrl() {
-      return this.form.sourceSubUrl.length > 0 && this.form.clientType;
+      return !this.publishing && this.form.sourceSubUrl.trim().length > 0 && this.form.clientType;
     },
 
     canImportClash() {
@@ -371,6 +380,9 @@ export default {
     }
   },
   watch: {
+    edition() { this.home = ''; this.generatedLinks.setLongUrl('') },
+    home() { this.generatedLinks.setLongUrl('') },
+    'form.sourceSubUrl'() { this.generatedLinks.setLongUrl('') },
     dialogUploadConfigVisible(visible) {
       if (!visible) {
         this.uploadResultUrl = "";
@@ -438,13 +450,36 @@ export default {
       window.open('clash://install-config?url=' + encodeURIComponent(this.generatedLinks.importUrl))
     },
 
-    makeUrlClick() {
+    async makeUrlClick() {
       if (/socks5?:\/\//i.test(this.form.sourceSubUrl)) {
         this.generatedLinks.setLongUrl('')
-        this.$message.warning('家庭节点请在下方本机生成配置，避免凭据进入订阅地址')
+        this.$message.warning('请选择出门在外强化版，在家庭 SOCKS5 输入框填写')
         return false
       }
       const url = this.makeUrl(this.form, this.advanced, this.customParams)
+      if (this.edition === 'work') {
+        if (!this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
+        this.generatedLinks.setLongUrl('')
+        if (this.form.clientType !== 'clash' || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
+            this.form.includeRemarks || this.form.excludeRemarks || this.form.customBackend || this.form.filename || this.form.subscriptionFetchUa || this.form.sort || this.form.appendType) {
+          this.$message.warning('家庭入口请使用 Clash、统一分流内置模板和默认转换参数')
+          return
+        }
+        const source = this.form.sourceSubUrl.trim()
+        this.publishing = true
+        try {
+          const result = await homeSubscription(source,this.home.trim(),url,async () => {
+            const r = await this.$prompt('未识别到自动授权，请验证发布权限。请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
+            return r.value
+          })
+          if (source !== this.form.sourceSubUrl.trim()) return
+          this.generatedLinks.setLongUrl(result)
+          await this.copyToClipboard(result,'订阅链接已复制')
+        } catch (e) {
+          if (e !== 'cancel' && e !== 'close') this.$message.error(/^(请|本站|发布|验证|节点|转换)/.test(e?.message) ? e.message : '生成失败，请核对本站地址和输入')
+        } finally { this.publishing = false }
+        return
+      }
       if (url) {
         this.generatedLinks.setLongUrl(url)
         this.copyToClipboard(this.customSubUrl, "定制订阅已复制到剪贴板")
@@ -576,7 +611,7 @@ export default {
 
     // 表单相关方法
     saveSubUrl() {
-      saveSubscriptionUrl(this.form);
+      if (this.edition !== 'work' && !/socks5?:/i.test(this.form.sourceSubUrl)) saveSubscriptionUrl(this.form);
     },
 
     addCustomParam() {

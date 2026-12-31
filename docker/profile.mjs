@@ -33,6 +33,7 @@ export function render(bundle, input) {
   if (nodes.length) entries.push({ type:'inline', payload:nodes })
   config['proxy-providers'] = Object.fromEntries(entries.map((p,i) => ['订阅 · 节点 '+(i+1),p]))
   for (const group of groups) {
+    if (home) requireValid(!group['include-all-proxies'] && !group['include-all'])
     if (group.use?.includes(base)) group.use = Object.keys(config['proxy-providers'])
     if (group.use && !group.proxies?.length) requireValid(group['empty-fallback'] === 'REJECT')
   }

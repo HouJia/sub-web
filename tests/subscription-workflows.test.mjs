@@ -318,17 +318,18 @@ test('UA round trip and default private storage', async () => {
   saveSubUrl({sourceSubUrl:'socks5://demo:demo@example.org:1080'})
 })
 
-test('local profile keeps family isolated from node pools', async () => {
-  const { composeProfile } = await import('../src/utils/localProfile.mjs')
-  const { load } = await import('js-yaml')
-  const source = {'proxy-groups':[{name:'AI',proxies:['demo']}],rules:['PROCESS-NAME,Claude,AI','DST-PORT,443,系统 · QUIC 控制','MATCH,DIRECT']}
-  const uri = 'socks5://sample:p%23x@home.example:1080'
-  const c = load(composeProfile(JSON.stringify(source),uri))
-  assert.deepEqual(c['proxy-groups'][1].proxies,['demo'])
+test('私有发布替代离线导出后仍隔离家庭入口和自动节点池', async () => {
+  const {render}=await import('../docker/profile.mjs')
+  const {load}=await import('js-yaml')
+  const source={'proxy-providers':{base:{}},'proxy-groups':[{name:'AI',use:['base'],'empty-fallback':'REJECT'}],rules:['PROCESS-NAME,Claude,AI','MATCH,DIRECT']}
+  const policy={work:source,home:source,at:0,entry:'家庭'}
+  const input={edition:'work',sources:['https://example.org/nodes'],nodes:[],home:'socks5://sample:p%23x@home.example:1080'}
+  const c=load(render(policy,input))
+  assert.deepEqual(c['proxy-groups'][0].use,Object.keys(c['proxy-providers']))
   assert.equal(c.proxies[0].password,'p#x')
-  assert.equal(c.rules.at(-2),'MATCH,系统 · 其余流量')
-  assert.equal(c.rules.at(-1),'MATCH,DIRECT')
-  assert.equal(load(composeProfile(JSON.stringify(source))).proxies,undefined)
+  assert.deepEqual(c.rules,['DOMAIN,home.example,DIRECT',...source.rules])
+  assert.throws(()=>render(policy,{...input,edition:'home'}))
+  assert.equal(load(render(policy,{...input,edition:'home',home:''})).proxies,undefined)
   source['proxy-groups'][0]['include-all-proxies']=true
-  assert.throws(()=>composeProfile(JSON.stringify(source),uri))
+  assert.throws(()=>render(policy,input))
 })

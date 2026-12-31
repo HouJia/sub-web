@@ -227,31 +227,40 @@ test('默认不缓存订阅地址', async ({ page }) => {
 test('家庭入口不写入转换链接', async ({ page }) => {
   await sourceInput(page).fill('socks5://demo:sample@home.example.org:1080')
   await page.getByRole('button', { name: '生成订阅链接' }).click()
-  await expect(page.getByText(/家庭节点请在下方/)).toBeVisible()
+  await expect(page.getByText(/请选择出门在外强化版/)).toBeVisible()
   await expect(linkInput(page, '定制订阅:')).toHaveValue('')
 })
 
-test('已登记订阅仅在本页恢复，输入和结果不出现在请求或缓存中', async ({page}) => {
+test('已登记组合自动授权新建，仅向同源私有服务提交', async ({page}) => {
   const {seal}=await import('../src/utils/recoverProfile.mjs')
   const source='https://example.org/private-canary'
   const home='socks5://demo:secret-canary@home.example.org:1080'
   const link='https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml'
   const record=await seal(source,home,link)
-  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PRIVATE_PROFILE:record,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PUBLISH:true,PRIVATE_PROFILE:record,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
   await page.reload()
+  const id='b'.repeat(43)+'.yaml'
+  await page.route('**/profiles/v1/**', r=>r.fulfill({status:201,body:id}))
   const leaks=[]
-  page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(r.postData()||'')))leaks.push(true)})
-  await page.getByText('找回原链接 · 已登记的出门在外强化版').click()
-  await page.getByLabel('节点订阅',{exact:true}).fill(source)
-  await page.getByLabel('家庭 SOCKS5',{exact:true}).fill(home)
-  await page.getByText('恢复并复制订阅链接').click()
-  await expect(page.getByText(/已复制。链接包含/)).toBeVisible()
-  expect(await clipboard(page)).toBe(link)
+  page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(new URL(r.url()).pathname==='/subw/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
+  await sourceInput(page).fill(source)
+  await expect(page.getByPlaceholder(/粘贴家庭旁路由/)).toHaveCount(0)
+  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await page.getByPlaceholder(/粘贴家庭旁路由/).fill(home)
+  await expect(page.locator('.restore,.local-profile,.local-file')).toHaveCount(0)
+  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  const result=new URL('/subw/profiles/v1/'+id,page.url()).href
+  await expect(linkInput(page,'定制订阅:')).toHaveValue(result)
+  expect(await clipboard(page)).toBe(result)
+  await page.getByText('家庭日用版',{exact:true}).click()
+  await expect(linkInput(page,'定制订阅:')).toHaveValue('')
+  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await expect(page.getByPlaceholder(/粘贴家庭旁路由/)).toHaveValue('')
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|terminal-profile/)
   expect(leaks).toEqual([])
 })
 
-test('受控发布和撤销使用同源地址且不发送原终端链接', async ({page}) => {
+test('新组合同源发布不发送原链接，清空家庭入口后重置结果，撤销由服务端测试覆盖', async ({page}) => {
   await page.route('**/config.js', r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PUBLISH:true,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
   await page.reload()
   const seen=[]
@@ -261,17 +270,15 @@ test('受控发布和撤销使用同源地址且不发送原终端链接', async
     seen.push([q.method(),JSON.stringify([q.headers(),q.postData(),q.url()]).includes('terminal-profile'),q.headers().authorization?.length])
     await r.fulfill(q.method()==='POST'?{status:201,body:id}:{status:204})
   })
-  await page.locator('.local-profile summary').click()
-  await expect(page.getByRole('button',{name:'生成出门在外强化版订阅链接'})).toBeVisible()
-  await expect(page.locator('.local-profile select')).toHaveValue('work')
-  await page.locator('.local-profile select').selectOption('home')
-  await expect(page.getByPlaceholder(/强化版必填/)).toHaveCount(0)
-  await page.locator('.local-profile input[type=file]').setInputFiles({name:'test.yaml',mimeType:'text/yaml',buffer:Buffer.from('proxies: [{name: demo, type: socks5, server: example.org, port: 1080}]\nproxy-groups: []\nrules: ["MATCH,DIRECT"]\n')})
-  await page.getByPlaceholder(/原终端订阅/).fill('https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml')
-  await page.getByText('生成家庭日用版订阅链接',{exact:true}).click()
-  await expect(page.getByPlaceholder(/待撤销/)).toHaveValue(new URL('/subw/profiles/v1/'+id,page.url()).href)
-  page.once('dialog',d=>d.accept())
-  await page.getByText('撤销此链接',{exact:true}).click()
-  await expect(page.getByText(/已撤销。/)).toBeVisible()
-  expect(seen).toEqual([['POST',false,71],['DELETE',false,71]])
+  await sourceInput(page).fill('https://example.org/new')
+  await expect(page.getByPlaceholder(/粘贴家庭旁路由/)).toHaveCount(0)
+  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await page.getByPlaceholder(/粘贴家庭旁路由/).fill('socks5://test:pw@home.example.org:1080')
+  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  await page.locator('.el-message-box input').fill('https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml')
+  await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
+  await expect(linkInput(page,'定制订阅:')).toHaveValue(new URL('/subw/profiles/v1/'+id,page.url()).href)
+  expect(seen).toEqual([['POST',false,71]])
+  await page.getByText('家庭日用版',{exact:true}).click()
+  await expect(linkInput(page,'定制订阅:')).toHaveValue('')
 })

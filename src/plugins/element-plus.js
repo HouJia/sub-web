@@ -13,6 +13,7 @@ import {
   ElIcon,
   ElInput,
   ElLink,
+  ElMessageBox,
   ElMessage,
   ElNotification,
   ElOption,
@@ -48,6 +49,7 @@ const components = [
 export function setupElementPlus(app) {
   components.forEach(component => app.use(component))
 
+  app.config.globalProperties.$prompt = ElMessageBox.prompt
   app.config.globalProperties.$notify = ElNotification
   app.config.globalProperties.$message = ElMessage
 }
