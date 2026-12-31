@@ -23,8 +23,42 @@ export function storage(root, digest) {
         if (!saved.startsWith(prefix)) return send(200,saved)
         try { return send(200,generate(saved.slice(prefix.length))) } catch { return send(503) }
       }
+      const sha = value => createHash('sha256').update(value).digest('hex')
+      const type = req.headers['content-type'] || ''
+      if (!file && req.method === 'POST' && type === 'application/x-www-form-urlencoded') {
+        let text = ''
+        for await (const c of req) {
+          text += c
+          if (text.length > 128) return send(413)
+        }
+        if (!/^ticket=[a-z0-9]{64}$/.test(text)) return send(403)
+        const ticket = root + '/ticket-' + sha(text.slice(7))
+        try {
+          const expires = Number(readFileSync(ticket,'utf8'))
+          unlinkSync(ticket)
+          if (!(Date.now() < expires && expires <= Date.now()+300000)) return send(403)
+        } catch { return send(403) }
+        const session = randomBytes(32).toString('hex')
+        writeFileSync(root+'/device-'+sha(session),String(Date.now()+90*86400000),{mode:0o600,flag:'wx'})
+        res.writeHead(303,{'Cache-Control':'no-store',Location:'/subw/',
+          'Set-Cookie':'__Secure-subweb='+session+'; Path=/subw/profiles/v1/; HttpOnly; Secure; SameSite=Strict; Max-Age=7776000'})
+        return res.end()
+      }
+      const personal = !file && req.headers['x-subweb-defaults'] === '1'
+      if (personal) {
+        if (req.headers['sec-fetch-site'] !== 'same-origin') return send(403)
+        const session = /(?:^|; *)__Secure-subweb=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')
+        try {
+          if (!session || !(Number(readFileSync(root+'/device-'+sha(session[1]),'utf8'))>Date.now())) return send(req.method === 'GET' ? 200 : 403)
+          if (req.method === 'GET') {
+            readFileSync(root+'/defaults.json')
+            return send(204)
+          }
+        } catch { return send(req.method === 'GET' ? 200 : 403) }
+        if (req.method !== 'POST' || type !== 'application/json') return send(403)
+      }
       const key = createHash('sha256').update(req.headers.authorization || '').digest()
-      if (!timingSafeEqual(key, Buffer.from(digest, 'hex'))) return send(403)
+      if (!personal && !timingSafeEqual(key, Buffer.from(digest, 'hex'))) return send(403)
       if (req.method === 'DELETE' && file) {
         unlinkSync(file)
         return send(204)
@@ -39,6 +73,15 @@ export function storage(root, digest) {
       }
       let body = Buffer.concat(chunks)
       if (dynamic) {
+        if (personal) {
+          const defaults = JSON.parse(readFileSync(root+'/defaults.json','utf8'))
+          try {
+            const {edition,sources,nodes,home} = JSON.parse(body)
+            if (!Array.isArray(sources) || !Array.isArray(nodes) || typeof home !== 'string') return send(400)
+            body = JSON.stringify({edition,nodes,sources:sources.length || nodes.length ? sources : [defaults.source],
+              home:edition === 'work' ? home || defaults.home : ''})
+          } catch { return send(400) }
+        }
         try { generate(body) } catch (e) { return send(e.code === 'ENOENT' ? 503 : 400) }
         body = prefix+body.toString()
       } else
