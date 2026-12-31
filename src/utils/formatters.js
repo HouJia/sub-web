@@ -22,17 +22,9 @@ export const formatErrorMessage = (error) => {
  * @returns {string} 清理后的版本信息
  */
 export const formatVersion = (version) => {
-  if (!version || typeof version !== "string") {
-    return "";
-  }
-  if (version.trimStart().startsWith("<!DOCTYPE") || version.trimStart().startsWith("<html")) {
-    return "";
-  }
   let cleaned = version.replace(/backend\n$/gm, "");
-  cleaned = cleaned.replace(/^SubConverter-Extended\s+/i, "");
-  cleaned = cleaned.replace(/^subconverter\s+/i, "");
-  cleaned = cleaned.replace(/subconverter/gi, "");
-  return cleaned.trim();
+  cleaned = cleaned.replace("subconverter", "");
+  return cleaned;
 };
 
 /**
@@ -41,5 +33,5 @@ export const formatVersion = (version) => {
  * @returns {string} 处理后的订阅链接
  */
 export const processSubUrl = (url) => {
-  return url.replace(/(\n|\r|\n\r)/g, "|");
+  return url.replace(/\r\n|\r|\n/g, "|");
 };

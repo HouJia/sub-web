@@ -1,12 +1,14 @@
 # ---- Dependencies ----
-FROM node:22-alpine AS build
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
 COPY . .
-RUN yarn install
-RUN yarn build
+RUN yarn install --frozen-lockfile
+ARG BASE_PATH=/subw/
+RUN yarn build --base=${BASE_PATH}
 
 FROM nginx:1.24-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.subw.conf /etc/nginx/conf.d/default.conf
+COPY --chmod=755 docker/40-subweb-config.sh /docker-entrypoint.d/40-subweb-config.sh
 EXPOSE 80
 CMD [ "nginx", "-g", "daemon off;" ]

@@ -1,5 +1,6 @@
 // 远程配置选项
-export const HOUJIA_DEFAULT_REMOTE_CONFIG =
+export const HOUJIA_DEFAULT_REMOTE_CONFIG = "config/houjia.local-template.ini";
+const GIST_TEMPLATE =
   "https://gist.githubusercontent.com/HouJia/54a5b224ac542a03beebf6701053269f/raw/houjia.local-template.ini";
 
 export const REMOTE_CONFIGS = [
@@ -7,14 +8,12 @@ export const REMOTE_CONFIGS = [
     label: "hjsrules",
     options: [
       {
-        label: "houjia.local-template.ini",
+        label: "统一分流 · 内置模板",
         value: HOUJIA_DEFAULT_REMOTE_CONFIG
       },
       {
-        label: "config.local.ini（历史，不再更新）",
-        value:
-          "https://gist.githubusercontent.com/HouJia/54a5b224ac542a03beebf6701053269f/raw/config.local.ini",
-        legacy: true
+        label: "统一分流 · Gist 在线版",
+        value: GIST_TEMPLATE
       }
     ]
   },

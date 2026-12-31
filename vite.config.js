@@ -1,26 +1,22 @@
-import { defineConfig, loadEnv } from 'vite'
-import vue from '@vitejs/plugin-vue2'
-import { createSvgIconsPlugin } from 'vite-plugin-svg-icons'
-import path from 'path'
+import { fileURLToPath, URL } from 'node:url'
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import ElementPlus from 'unplugin-element-plus/vite'
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
-  return {
-    base: env.VITE_BASE_PATH || '/',
-    plugins: [
-        vue(),
-        createSvgIconsPlugin({
-            iconDirs: [path.resolve(process.cwd(), 'src/icons/svg')],
-            symbolId: 'icon-[name]'
-        })
-    ],
-    resolve: {
-        alias: {
-            '@': path.resolve(__dirname, 'src')
-        }
-    },
-    server: {
-        host: '0.0.0.0'
+const srcDir = fileURLToPath(new URL('./src', import.meta.url))
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    // 按需注入组件样式，避免引入 element-plus 全量 CSS
+    ElementPlus()
+  ],
+  resolve: {
+    alias: {
+      '@': srcDir
     }
+  },
+  server: {
+    host: '0.0.0.0'
   }
 })
