@@ -17,7 +17,7 @@
               </el-form-item>
               <el-form-item label="订阅链接:">
                 <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3"
-                  :placeholder="personal ? '默认使用当前节点订阅，可输入个人简称或替换链接' : '支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
+                  :placeholder="personal ? '默认使用当前节点订阅，输入新链接可替换' : '支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
                 <el-radio v-model="edition" value="home" :disabled="publishing">家庭日用版</el-radio>
@@ -462,28 +462,28 @@ export default {
         return false
       }
       const alias = /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim())
-      if (alias && !this.personal) return this.$message.warning('个人简称需要先授权此浏览器')
+      if (alias && !this.personal) return this.$message.warning('订阅链接格式不正确')
       const url = alias ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
       if (alias || this.edition === 'work' || (this.personal && !this.form.sourceSubUrl.trim())) {
         if (!this.personal && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
         this.generatedLinks.setLongUrl('')
         if (this.form.clientType !== 'clash' || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
             this.form.includeRemarks || this.form.excludeRemarks || this.form.customBackend || this.form.filename || this.form.subscriptionFetchUa || this.form.sort || this.form.appendType) {
-          this.$message.warning('私人默认配置请使用 Clash、统一分流内置模板和默认转换参数')
+          this.$message.warning('请使用 Clash、统一分流内置模板和默认转换参数')
           return
         }
         const source = this.form.sourceSubUrl.trim()
         this.publishing = true
         try {
           const result = await homeSubscription(source,this.home.trim(),url,async () => {
-            const r = await this.$prompt('未识别到自动授权，请验证发布权限。请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
+            const r = await this.$prompt('请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
             return r.value
           },this.personal,this.edition)
           if (source !== this.form.sourceSubUrl.trim()) return
           this.generatedLinks.setLongUrl(result)
           await this.copyToClipboard(result,'订阅链接已复制')
         } catch (e) {
-          if (e !== 'cancel' && e !== 'close') this.$message.error(/^(请|本站|发布|验证|节点|转换)/.test(e?.message) ? e.message : '生成失败，请核对本站地址和输入')
+          if (e !== 'cancel' && e !== 'close') this.$message.error(/^(请|本站|发布|验证|节点|转换|订阅链接格式不正确)/.test(e?.message) ? e.message : '生成失败，请核对本站地址和输入')
         } finally { this.publishing = false }
         return
       }

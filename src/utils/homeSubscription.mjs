@@ -41,7 +41,7 @@ export async function homeSubscription(source, home, conversion, authorize, pers
   }
   const r = await fetch('/subw/profiles/v1/',{...options,credentials:personal?'same-origin':'omit',method:'POST',headers,
     body:JSON.stringify({sources,nodes,home,edition,alias})})
-  if (personal && r.status === 403) throw Error('请检查个人简称或浏览器授权')
+  if (personal && r.status === 403) throw Error('订阅链接格式不正确')
   if (r.status === 422) throw Error('请填写该用户的家庭 SOCKS5，或选择家庭日用版')
   if (r.status !== 201) throw Error('发布失败，请核对权限、订阅源与家庭入口')
   const id = await r.text()

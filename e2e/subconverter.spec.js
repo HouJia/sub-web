@@ -316,3 +316,11 @@ test('授权浏览器留空生成两版，覆盖后清空恢复默认',async({pa
   expect(posted.pop()).toMatchObject({alias:'alpha',sources:[],home:'',edition:'work'})
   expect(posted.map(x=>[x.edition,x.sources,x.home])).toEqual([['home',[],''],['work',[],''],['work',['https://example.org/new'],''],['work',[],'socks5://demo.example:1080']])
 })
+
+test('普通窗口错误输入只提示格式，不能透露内部处理',async({page})=>{
+  await sourceInput(page).fill('sample45')
+  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  await expect(page.getByText('订阅链接格式不正确',{exact:true})).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(/简称|浏览器授权/)
+  await expect(linkInput(page,'定制订阅:')).toHaveValue('')
+})

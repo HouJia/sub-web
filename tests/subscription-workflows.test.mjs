@@ -333,3 +333,19 @@ test('私有发布替代离线导出后仍隔离家庭入口和自动节点池',
   source['proxy-groups'][0]['include-all-proxies']=true
   assert.throws(()=>render(policy,input))
 })
+
+test('受限发布失败和普通无效输入显示相同格式提示',async()=>{
+  const {homeSubscription}=await import('../src/utils/homeSubscription.mjs')
+  const saved=Object.getOwnPropertyDescriptors(globalThis)
+  try{
+    globalThis.window={isSecureContext:true}
+    globalThis.location={protocol:'https:'}
+    globalThis.fetch=async()=>({status:403})
+    await assert.rejects(homeSubscription('sample45','','',null,true,'home'),{message:'订阅链接格式不正确'})
+  }finally{
+    for(const key of ['window','location','fetch']){
+      if(saved[key])Object.defineProperty(globalThis,key,saved[key])
+      else delete globalThis[key]
+    }
+  }
+})
