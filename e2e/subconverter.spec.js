@@ -176,6 +176,16 @@ test.describe('桌面布局', () => {
   })
 })
 
+test('极窄屏幕保留全部选项和操作入口', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 820 })
+  await expectNoHorizontalScroll(page)
+  const bounds = await box(page.locator('.options-row'))
+  for (const control of await page.locator('.options-row button, .options-row .el-checkbox').all()) {
+    const rect = await box(control)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1)
+  }
+})
+
 test.describe('移动端布局', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 

@@ -699,8 +699,25 @@ export default {
 }
 
 @media (max-width: 480px) {
+  .options-row {
+    gap: 6px;
+  }
+  .options-row :deep(.el-button),
+  .options-row :deep(.el-checkbox) {
+    padding: 8px;
+    margin-left: 0 !important;
+  }
+  .options-row :deep(.el-checkbox__label) {
+    padding-left: 4px;
+  }
   .backend-link-text {
     display: none;
+  }
+}
+@media (max-width: 365px) {
+  .options-row { flex-wrap: wrap; }
+  .options-row :deep(.el-col) {
+    flex: 0 0 100%;
   }
 }
 </style>
