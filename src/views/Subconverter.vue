@@ -17,7 +17,7 @@
               </el-form-item>
               <el-form-item label="订阅链接:">
                 <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3"
-                  :placeholder="personal ? '默认使用当前节点订阅，输入新链接可替换' : '支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
+                  :placeholder="'支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
                 <el-radio v-model="edition" value="home" :disabled="publishing">家庭日用版</el-radio>
@@ -25,7 +25,7 @@
               </el-form-item>
               <el-form-item v-if="edition === 'work'" label="家庭 SOCKS5:">
                 <el-input v-model="home" type="password" autocomplete="off" clearable
-                  :disabled="publishing || !secureHome" :placeholder="personal ? '默认使用当前家庭旁路由，输入 socks5:// 链接可替换' : '粘贴家庭旁路由的 socks5:// 链接'" />
+                  :disabled="publishing || !secureHome" placeholder="家庭 SOCKS5 链接（可选）" />
                 <small v-if="!secureHome">家庭入口需要 HTTPS，请用本站安全地址打开。</small>
                 <small v-else-if="home">已启用出门在外强化版。家庭入口仅用于本站私有订阅。</small>
               </el-form-item>
@@ -299,7 +299,6 @@ export default {
       // 状态
       backendVersion: "",
       home: '',
-      personal: false,
       edition: 'home',
       secureHome: typeof window !== 'undefined' && window.isSecureContext,
       publishing: false,
@@ -361,7 +360,7 @@ export default {
     },
 
     canGenerateUrl() {
-      return !this.publishing && (this.personal || this.form.sourceSubUrl.trim().length > 0) && this.form.clientType;
+      return !this.publishing && this.form.sourceSubUrl.trim().length > 0 && this.form.clientType;
     },
 
     canImportClash() {
@@ -409,11 +408,6 @@ export default {
   mounted() {
     this.form.clientType = CONSTANTS.DEFAULT_CLIENT_TYPE;
     this.getBackendVersion();
-    if (window.isSecureContext && window.__SUB_WEB_CONFIG__?.PUBLISH) {
-      fetch('/subw/profiles/v1/', {headers:{'X-Subweb-Defaults':'1'},cache:'no-store',redirect:'error'})
-        .then(r=>{ this.personal = r.status === 204 }).catch(()=>{this.personal=false})
-    }
-
     // 延迟加载隐私提示，避免阻塞页面初始化
     this.notifyTimer = setTimeout(() => {
       this.notify();
@@ -462,10 +456,10 @@ export default {
         return false
       }
       const alias = /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim())
-      if (alias && !this.personal) return this.$message.warning('订阅链接格式不正确')
+      if (alias && !window.__SUB_WEB_CONFIG__?.PUBLISH) return this.$message.warning('订阅链接格式不正确')
       const url = alias ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
-      if (alias || this.edition === 'work' || (this.personal && !this.form.sourceSubUrl.trim())) {
-        if (!this.personal && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
+      if (alias || this.edition === 'work') {
+        if (!alias && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
         this.generatedLinks.setLongUrl('')
         if (this.form.clientType !== 'clash' || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
             this.form.includeRemarks || this.form.excludeRemarks || this.form.customBackend || this.form.filename || this.form.subscriptionFetchUa || this.form.sort || this.form.appendType) {
@@ -478,7 +472,7 @@ export default {
           const result = await homeSubscription(source,this.home.trim(),url,async () => {
             const r = await this.$prompt('请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
             return r.value
-          },this.personal,this.edition)
+          },alias,this.edition)
           if (source !== this.form.sourceSubUrl.trim()) return
           this.generatedLinks.setLongUrl(result)
           await this.copyToClipboard(result,'订阅链接已复制')

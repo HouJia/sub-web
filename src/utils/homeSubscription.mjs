@@ -39,7 +39,7 @@ export async function homeSubscription(source, home, conversion, authorize, pers
     sources = Object.values(data['proxy-providers'] || {}).map(p=>p.url)
     nodes = data.proxies || []
   }
-  const r = await fetch('/subw/profiles/v1/',{...options,credentials:personal?'same-origin':'omit',method:'POST',headers,
+  const r = await fetch('/subw/profiles/v1/',{...options,method:'POST',headers,
     body:JSON.stringify({sources,nodes,home,edition,alias})})
   if (personal && r.status === 403) throw Error('订阅链接格式不正确')
   if (r.status === 422) throw Error('请填写该用户的家庭 SOCKS5，或选择家庭日用版')
