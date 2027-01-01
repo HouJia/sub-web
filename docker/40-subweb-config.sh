@@ -27,8 +27,6 @@ if [ -f /etc/subweb/profile.json ]; then
   [ "$(printf '%s' "$record" | wc -l)" -eq 0 ] || exit 1
   printf 'window.__SUB_WEB_CONFIG__.PRIVATE_PROFILE=%s;\n' "$record" >> /usr/share/nginx/html/config.js
 fi
-if [ -f /etc/subweb/publish.sha256 ]; then
-  test -d /var/lib/subweb
-  node /opt/store.mjs >/dev/null 2>&1 &
+if [ "${SUBWEB_PROFILES:-false}" = true ]; then
   echo 'window.__SUB_WEB_CONFIG__.PUBLISH=true;' >> /usr/share/nginx/html/config.js
 fi

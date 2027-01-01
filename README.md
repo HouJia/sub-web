@@ -2,7 +2,7 @@
 
 使用 Node 24 和 Yarn 1。安装依赖后执行 node --test tests/*.mjs、yarn build、yarn test:e2e。Docker 默认 /subw/ 路径，配置脚本由容器生成。普通转换默认同源 /subapi，短链入口保持禁用，上传需要另配可信接口。禁止将敏感订阅交给第三方服务。普通链接可被反向代理记录。
 
-订阅链接下方默认家庭日用版，沿用普通转换。选出门在外强化版（工作）后填写家庭 SOCKS5，使用本站 HTTPS、Clash 和默认内置模板，点击同一个生成按钮。已登记组合在本页自动验证权限，其余组合按提示验证。每次发布得到新地址，旧地址继续有效。
+Subweb 提供界面和请求转发。普通转换使用 /subapi，私有部署可启用 SUBWEB_PROFILES=true，将 /subw/profiles/v1/ 转发到同一私有网络内的 subconverter:18531。订阅服务保存输入，SubConverter 生成 YAML。详尽版使用统一模板，精简版额外增加旁路由。两个版本使用同一生成按钮，旧地址继续有效。
 
 运行 bash deploy/nas/deploy-to-qnap.sh 只传送候选，不替换线上容器。先指定 NAS_HOST 与 DOCKER_REMOTE，在独立回环端口测试子路径、版本、默认后端和凭据存储，再按部署授权决定切换。失败保留原容器。
 
@@ -16,6 +16,6 @@ upstreams.json 记录本轮固定来源。merge 项用 git merge-base --is-ances
 
 只在可信 HTTPS 页面操作。旧订阅继续可用，家庭凭据不写入转换 URL。新组合保存在私有服务，链接持有人可读，撤销继续使用已授权的 DELETE 接口。
 
-更新时间 2027-01-01 03:46:48 CST (UTC+8)
+更新时间 2027-01-01 10:50:31 CST (UTC+8)
 
-私有目录 accounts.json 按账号保存 source 和可选 home。订阅框输入已登记的简称即可生成，无需浏览器票据或 Cookie。空值不采用默认账号。家庭日用版不含家庭入口，强化版可手填替换 SOCKS5。知道简称的人可以生成含凭据的订阅，部署时请自行评估访问范围。
+私有目录 accounts.json 按账号保存 source 和可选 home。订阅框输入已登记的简称即可生成，无需浏览器票据或 Cookie。空值不采用默认账号。详尽版不含家庭入口，精简版可手填替换 SOCKS5。知道简称的人可以生成含凭据的订阅，部署时请自行评估访问范围。

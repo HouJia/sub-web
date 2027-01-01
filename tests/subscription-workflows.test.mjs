@@ -318,20 +318,12 @@ test('UA round trip and default private storage', async () => {
   saveSubUrl({sourceSubUrl:'socks5://demo:demo@example.org:1080'})
 })
 
-test('私有发布替代离线导出后仍隔离家庭入口和自动节点池', async () => {
-  const {render}=await import('../docker/profile.mjs')
-  const {load}=await import('js-yaml')
-  const source={'proxy-providers':{base:{}},'proxy-groups':[{name:'AI',use:['base'],'empty-fallback':'REJECT'}],rules:['PROCESS-NAME,Claude,AI','MATCH,DIRECT']}
-  const policy={work:source,home:source,at:0,entry:'家庭'}
-  const input={edition:'work',sources:['https://example.org/nodes'],nodes:[],home:'socks5://sample:p%23x@home.example:1080'}
-  const c=load(render(policy,input))
-  assert.deepEqual(c['proxy-groups'][0].use,Object.keys(c['proxy-providers']))
-  assert.equal(c.proxies[0].password,'p#x')
-  assert.deepEqual(c.rules,['DOMAIN,home.example,DIRECT',...source.rules])
-  assert.throws(()=>render(policy,{...input,edition:'home'}))
-  assert.equal(load(render(policy,{...input,edition:'home',home:''})).proxies,undefined)
-  source['proxy-groups'][0]['include-all-proxies']=true
-  assert.throws(()=>render(policy,input))
+test('个人订阅只向转换后端提交生成参数', async () => {
+  const {readFileSync}=await import('node:fs')
+  const docker=readFileSync('Dockerfile','utf8')
+  const nginx=readFileSync('nginx.subw.conf','utf8')
+  assert.match(nginx,/subconverter:18531/)
+  assert.doesNotMatch(docker,/store\.mjs|profile\.mjs|node_modules\/js-yaml/)
 })
 
 test('受限发布失败和普通无效输入显示相同格式提示',async()=>{

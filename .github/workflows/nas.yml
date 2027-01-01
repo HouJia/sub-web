@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
 env:
+  VITE_BUILD_SHA: ${{ github.sha }}
   IMAGE: ghcr.io/houjia/sub-web:sha-${{ github.sha }}
 jobs:
   build:
@@ -27,7 +28,7 @@ jobs:
           name: web-dist
           path: dist/
           if-no-files-found: error
-      - run: docker build --platform linux/amd64 -t "$IMAGE" .
+      - run: docker build --build-arg VITE_BUILD_SHA --platform linux/amd64 -t "$IMAGE" .
       - run: docker run --rm "$IMAGE" nginx -t
       - run: bash docker/test-store.sh
       - run: |

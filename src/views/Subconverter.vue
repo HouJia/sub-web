@@ -1,16 +1,24 @@
 <template>
   <div>
-    <el-row style="margin-top: 10px">
-      <el-col>
-        <el-card>
+    <main class="workspace">
+        <el-card shadow="never">
           <template #header>
-            Subscription Converter
-            <svg-icon icon-class="github" style="margin-left: 20px" @click="goToProject" />
-
-            <div style="display: inline-block; position:absolute; right: 20px">{{ backendVersion }}</div>
+            <header class="topbar">
+              <div class="brand">
+                <h1>订阅转换</h1>
+                <a href="https://github.com/HouJia/sub-web" target="_blank" rel="noopener noreferrer"
+                  aria-label="Subweb GitHub 仓库" title="HouJia/sub-web">
+                  <svg-icon icon-class="github" />
+                </a>
+              </div>
+              <div class="versions">
+                <span>Subweb <b>{{ webVersion }}</b></span>
+                <span>SubConverter <b>{{ backendVersion || '未获取' }}</b></span>
+              </div>
+            </header>
           </template>
           <el-container>
-            <el-form class="subconverter-form" :model="form" label-width="140px" label-position="left" style="width: 100%">
+            <el-form class="subconverter-form" :model="form" label-width="112px" label-position="left" style="width: 100%">
               <el-form-item label="模式设置:">
                 <el-radio v-model="advanced" value="1">基础模式</el-radio>
                 <el-radio v-model="advanced" value="2">进阶模式</el-radio>
@@ -20,14 +28,14 @@
                   :placeholder="'支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
-                <el-radio v-model="edition" value="home" :disabled="publishing">家庭日用版</el-radio>
-                <el-radio v-model="edition" value="work" :disabled="publishing">出门在外强化版（工作）</el-radio>
+                <el-radio v-model="edition" value="home" :disabled="publishing">详尽版</el-radio>
+                <el-radio v-model="edition" value="work" :disabled="publishing">精简版</el-radio>
               </el-form-item>
               <el-form-item v-if="edition === 'work'" label="家庭 SOCKS5:">
                 <el-input v-model="home" type="password" autocomplete="off" clearable
                   :disabled="publishing || !secureHome" placeholder="家庭 SOCKS5 链接（可选）" />
                 <small v-if="!secureHome">家庭入口需要 HTTPS，请用本站安全地址打开。</small>
-                <small v-else-if="home">已启用出门在外强化版。家庭入口仅用于本站私有订阅。</small>
+                <small v-else-if="home">已启用精简版。家庭入口仅用于本站私有订阅。</small>
               </el-form-item>
               <el-form-item label="客户端:">
                 <el-select v-model="form.clientType" style="width: 100%">
@@ -38,7 +46,7 @@
               <div v-if="advanced === '2'">
                 <el-form-item label="后端地址:">
                   <el-autocomplete style="width: 100%" v-model="form.customBackend" :fetch-suggestions="backendSearch"
-                    placeholder="动动小手，（建议）自行搭建后端服务。例：http://127.0.0.1:25500/sub?">
+                    placeholder="使用本站后端，或填写自建地址">
                     <template #append>
                       <el-button @click="gotoGayhub" :icon="Link" aria-label="前往项目仓库"><span class="backend-link-text">前往项目仓库</span></el-button>
                     </template>
@@ -139,11 +147,7 @@
                 </el-form-item>
               </div>
 
-              <div style="margin-top: 50px"></div>
-
-              <el-divider content-position="center">
-                <el-icon><MagicStick /></el-icon>
-              </el-divider>
+              <el-divider />
 
               <el-form-item label="定制订阅:">
                 <el-input class="copy-content" disabled :model-value="customSubUrl">
@@ -161,17 +165,14 @@
               </el-form-item>
 
               <!-- 操作按钮组 -->
-              <el-form-item class="actions-row" label-width="0px" style="margin-top: 40px">
+              <el-form-item class="actions-row" label-width="0px">
                 <el-button
-                  :style="buttonStyle"
-                  type="danger"
+                  type="primary"
                   @click="makeUrlClick"
                   :disabled="!canGenerateUrl">
                   生成订阅链接
                 </el-button>
                 <el-button
-                  :style="buttonStyle"
-                  :type="canGenerateShortUrl ? 'danger' : 'default'"
                   :title="shortLinkHint"
                   @click="makeShortUrlClick"
                   :loading="loading"
@@ -182,27 +183,18 @@
 
               <el-form-item class="actions-row" label-width="0px">
                 <el-button
-                  :style="buttonStyle"
-                  type="primary"
                   @click="dialogUploadConfigVisible = true"
                   :icon="UploadFilled"
                   :loading="loading">
                   上传配置
                 </el-button>
                 <el-button
-                  :style="buttonStyle"
-                  type="primary"
                   @click="clashInstall"
                   :icon="Connection"
                   :disabled="!canImportClash">
                   一键导入 Clash
                 </el-button>
-              </el-form-item>
-
-              <el-form-item class="actions-row" label-width="0px">
                 <el-button
-                  :style="{ width: '290px' }"
-                  type="primary"
                   @click="dialogLoadConfigVisible = true"
                   :icon="CopyDocument"
                   :loading="loading">
@@ -212,8 +204,7 @@
             </el-form>
           </el-container>
         </el-card>
-      </el-col>
-    </el-row>
+    </main>
 
     <!-- 配置上传对话框 -->
     <ConfigUploadDialog
@@ -245,7 +236,6 @@ import {
   DocumentCopy,
   InfoFilled,
   Link,
-  MagicStick,
   Plus,
   UploadFilled
 } from '@element-plus/icons-vue';
@@ -281,8 +271,7 @@ export default {
   components: {
     ConfigUploadDialog,
     UrlParseDialog,
-    MagicStick,
-    Plus
+      Plus
   },
   data() {
     const subscriptionForm = useSubscriptionForm();
@@ -297,6 +286,7 @@ export default {
       },
 
       // 状态
+      webVersion: import.meta.env.VITE_BUILD_VERSION,
       backendVersion: "",
       home: '',
       edition: 'home',
@@ -347,11 +337,6 @@ export default {
 
     UploadFilled() {
       return UploadFilled;
-    },
-
-    // 按钮统一样式
-    buttonStyle() {
-      return { width: '140px' };
     },
 
     shortLinkHint() { return shortLinksEnabled ? "" : shortLinkNotice },
@@ -432,10 +417,6 @@ export default {
       return copied;
     },
 
-    goToProject() {
-      window.open(CONSTANTS.PROJECT);
-    },
-
     gotoGayhub() {
       window.open(CONSTANTS.BACKEND_RELEASE);
     },
@@ -452,7 +433,7 @@ export default {
     async makeUrlClick() {
       if (/socks5?:\/\//i.test(this.form.sourceSubUrl)) {
         this.generatedLinks.setLongUrl('')
-        this.$message.warning('请选择出门在外强化版，在家庭 SOCKS5 输入框填写')
+        this.$message.warning('请选择精简版，在家庭 SOCKS5 输入框填写')
         return false
       }
       const alias = /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim())
@@ -626,7 +607,47 @@ export default {
 </script>
 
 <style scoped>
-/* el-form-item__content 在 Element Plus 中是 flex 容器，text-align 无法居中按钮 */
+:global(body) {
+  margin: 0;
+  background: #f4f6f9;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+}
+
+.workspace {
+  max-width: 820px;
+  margin: 28px auto;
+  padding: 0 16px;
+  --el-color-primary: #2360c9;
+  --el-border-radius-base: 6px;
+}
+.workspace :deep(.el-card) {
+  border-radius: 14px;
+  border-color: #dfe5ed;
+  box-shadow: 0 6px 22px #213d6008;
+}
+.workspace :deep(.el-card__header) { padding: 18px 26px; }
+.workspace :deep(.el-card__body) { padding: 20px 26px 16px; }
+.topbar, .brand, .versions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.topbar { justify-content: space-between; flex-wrap: wrap; }
+.brand h1 { margin: 0; font-size: 19px; color: #1d293b; }
+.brand a { display: inline-flex; color: #37465a; font-size: 18px; }
+.brand a:hover { color: var(--el-color-primary); }
+.versions { font-size: 12px; color: #5b697e; font-variant-numeric: tabular-nums; }
+.versions b { font-weight: 500; color: #263a56; }
+.subconverter-form :deep(.el-form-item) { margin-bottom: 12px; }
+.subconverter-form :deep(.el-form-item__label) { font-weight: 500; color: #3e4d63; }
+.subconverter-form :deep(.el-input__wrapper),
+.subconverter-form :deep(.el-select__wrapper) { min-height: 34px; box-sizing: border-box; }
+.subconverter-form :deep(.el-divider) { margin: 18px 0; }
+.subconverter-form :deep(.el-textarea__inner) { padding: 9px 12px; }
+.subconverter-form :deep(.el-radio) { margin-right: 22px; }
+.actions-row :deep(.el-button) { min-width: 128px; height: 36px; }
+.actions-row + .actions-row :deep(.el-button) { min-width: 0; height: 32px; }
+
 .actions-row :deep(.el-form-item__content) {
   justify-content: center;
 }
@@ -645,6 +666,11 @@ export default {
 
 /* 窄屏下标签置顶，避免 140px 标签和 append 按钮挤压输入框 */
 @media (max-width: 640px) {
+  .workspace { margin: 10px auto; padding: 0 10px; }
+  .workspace :deep(.el-card__header),
+  .workspace :deep(.el-card__body) { padding: 14px; }
+  .topbar { gap: 9px; }
+  .versions { gap: 10px; flex-wrap: wrap; font-size: 11px; }
   .subconverter-form :deep(.el-form-item) {
     display: block;
   }
@@ -668,6 +694,7 @@ export default {
 
   .actions-row :deep(.el-button) {
     max-width: 100%;
+    margin-left: 0;
   }
 }
 

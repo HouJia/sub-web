@@ -48,7 +48,9 @@ async function generateLink(page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByText('v0.9.0-e2e')).toBeVisible()
+  await expect(page.locator('.versions')).toContainText(/Subweb v0\.1\.0/)
+  await expect(page.locator('.versions')).toContainText('SubConverter v0.9.0-e2e')
+  await expect(page.getByRole('link', { name: 'Subweb GitHub 仓库' })).toHaveAttribute('href', 'https://github.com/HouJia/sub-web')
 })
 
 test('生成订阅链接并复制', async ({ page, baseURL }) => {
@@ -159,12 +161,13 @@ test.describe('桌面布局', () => {
 
     const item = page.locator('.el-form-item', { hasText: '后端地址:' })
     const label = await box(item.locator('.el-form-item__label'))
-    const input = await box(page.getByPlaceholder('动动小手'))
+    const input = await box(page.getByPlaceholder('使用本站后端'))
     expect(label.x + label.width).toBeLessThanOrEqual(input.x)
     expect(Math.abs(label.y - input.y)).toBeLessThanOrEqual(4)
     await expect(page.locator('.backend-link-text')).toBeVisible()
 
     await expectOptionsInOneRow(page)
+    expect((await box(page.locator('.el-card'))).width).toBeLessThanOrEqual(820)
 
     const content = await box(page.locator('.actions-row .el-form-item__content').first())
     const first = await box(page.getByRole('button', { name: '生成订阅链接' }))
@@ -182,7 +185,7 @@ test.describe('移动端布局', () => {
     const item = page.locator('.el-form-item', { hasText: '后端地址:' })
     const label = await box(item.locator('.el-form-item__label'))
     const content = await box(item.locator('.el-form-item__content'))
-    const input = await box(page.getByPlaceholder('动动小手'))
+    const input = await box(page.getByPlaceholder('使用本站后端'))
     expect(label.y + label.height, '标签未置顶').toBeLessThanOrEqual(input.y)
     expect(input.width, '后端地址输入框被挤压').toBeGreaterThanOrEqual(content.width * 0.7)
     await expect(page.locator('.backend-link-text')).toBeHidden()
@@ -227,7 +230,7 @@ test('默认不缓存订阅地址', async ({ page }) => {
 test('家庭入口不写入转换链接', async ({ page }) => {
   await sourceInput(page).fill('socks5://demo:sample@home.example.org:1080')
   await page.getByRole('button', { name: '生成订阅链接' }).click()
-  await expect(page.getByText(/请选择出门在外强化版/)).toBeVisible()
+  await expect(page.getByText(/请选择精简版/)).toBeVisible()
   await expect(linkInput(page, '定制订阅:')).toHaveValue('')
 })
 
@@ -245,16 +248,16 @@ test('已登记组合自动授权新建，仅向同源私有服务提交', async
   page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(new URL(r.url()).pathname==='/subw/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
   await sourceInput(page).fill(source)
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(0)
-  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill(home)
   await expect(page.locator('.restore,.local-profile,.local-file')).toHaveCount(0)
   await page.getByRole('button',{name:'生成订阅链接'}).click()
   const result=new URL('/subw/profiles/v1/'+id,page.url()).href
   await expect(linkInput(page,'定制订阅:')).toHaveValue(result)
   expect(await clipboard(page)).toBe(result)
-  await page.getByText('家庭日用版',{exact:true}).click()
+  await page.getByText('详尽版',{exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
-  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await page.getByText('精简版',{exact:true}).click()
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveValue('')
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|terminal-profile/)
   expect(leaks).toEqual([])
@@ -273,14 +276,14 @@ test('新组合同源发布不发送原链接，清空家庭入口后重置结�
   })
   await sourceInput(page).fill('https://example.org/new')
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(0)
-  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill('socks5://test:pw@home.example.org:1080')
   await page.getByRole('button',{name:'生成订阅链接'}).click()
   await page.locator('.el-message-box input').fill('https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml')
   await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue(new URL('/subw/profiles/v1/'+id,page.url()).href)
   expect(seen).toEqual([['POST',false,71]])
-  await page.getByText('家庭日用版',{exact:true}).click()
+  await page.getByText('详尽版',{exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
 })
 test('普通浏览器按输入生成两版，空输入禁用',async({page})=>{
@@ -299,7 +302,7 @@ test('普通浏览器按输入生成两版，空输入禁用',async({page})=>{
   await source.fill('alpha')
   await go.click()
   await expect.poll(()=>posted.length).toBe(1)
-  await page.getByText('出门在外强化版（工作）',{exact:true}).click()
+  await page.getByText('精简版',{exact:true}).click()
   const home=page.getByPlaceholder(/家庭 SOCKS5 链接/)
   await expect(home).toHaveValue('')
   await go.click()
