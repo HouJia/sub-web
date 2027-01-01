@@ -32,9 +32,11 @@
                 <el-radio v-model="edition" value="work" :disabled="publishing">精简版</el-radio>
               </el-form-item>
               <el-form-item v-if="edition === 'work'" label="家庭 SOCKS5:">
+                <el-checkbox v-model="homeOnly" :disabled="publishing">仅使用家庭 SOCKS5</el-checkbox>
                 <el-input v-model="home" type="password" autocomplete="off" clearable
                   :disabled="publishing || !secureHome" placeholder="家庭 SOCKS5 链接（可选）" />
                 <small v-if="!secureHome">家庭入口需要 HTTPS，请用本站安全地址打开。</small>
+                <small v-else-if="homeOnly">可留空订阅链接，或用已登记的入口。</small>
                 <small v-else-if="home">已启用精简版。家庭入口仅用于本站私有订阅。</small>
               </el-form-item>
               <el-form-item label="客户端:">
@@ -289,6 +291,7 @@ export default {
       webVersion: import.meta.env.VITE_BUILD_VERSION,
       backendVersion: "",
       home: '',
+      homeOnly: false,
       edition: 'home',
       secureHome: typeof window !== 'undefined' && window.isSecureContext,
       publishing: false,
@@ -345,7 +348,9 @@ export default {
     },
 
     canGenerateUrl() {
-      return !this.publishing && this.form.sourceSubUrl.trim().length > 0 && this.form.clientType;
+      const hasSource = this.form.sourceSubUrl.trim().length > 0
+      return !this.publishing && this.form.clientType &&
+        (hasSource || (this.edition === 'work' && this.homeOnly && this.home.trim()));
     },
 
     canImportClash() {
@@ -365,7 +370,8 @@ export default {
     }
   },
   watch: {
-    edition() { this.home = ''; this.generatedLinks.setLongUrl('') },
+    homeOnly() { this.generatedLinks.setLongUrl('') },
+    edition() { this.homeOnly = false; this.home = ''; this.generatedLinks.setLongUrl('') },
     home() { this.generatedLinks.setLongUrl('') },
     'form.sourceSubUrl'() { this.generatedLinks.setLongUrl('') },
     dialogUploadConfigVisible(visible) {
@@ -438,7 +444,10 @@ export default {
       }
       const alias = /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim())
       if (alias && !window.__SUB_WEB_CONFIG__?.PUBLISH) return this.$message.warning('订阅链接格式不正确')
-      const url = alias ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
+      if (this.homeOnly && !alias && this.form.sourceSubUrl.trim()) {
+        return this.$message.warning('仅使用家庭 SOCKS5 时，请清空订阅链接')
+      }
+      const url = alias || this.homeOnly ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
       if (alias || this.edition === 'work') {
         if (!alias && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
         this.generatedLinks.setLongUrl('')
@@ -453,7 +462,7 @@ export default {
           const result = await homeSubscription(source,this.home.trim(),url,async () => {
             const r = await this.$prompt('请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
             return r.value
-          },alias,this.edition)
+          },alias,this.edition,this.homeOnly)
           if (source !== this.form.sourceSubUrl.trim()) return
           this.generatedLinks.setLongUrl(result)
           await this.copyToClipboard(result,'订阅链接已复制')

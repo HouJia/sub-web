@@ -1,7 +1,7 @@
 import { recover } from './recoverProfile.mjs'
 import { load, JSON_SCHEMA } from 'js-yaml'
 
-export async function homeSubscription(source, home, conversion, authorize, personal=false, edition='work') {
+export async function homeSubscription(source, home, conversion, authorize, personal=false, edition='work', homeOnly=false) {
   const cfg = window.__SUB_WEB_CONFIG__ || {}
   if (!window.isSecureContext || location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') throw Error('请通过本站 HTTPS 入口使用家庭 SOCKS5')
   const headers = {'Content-Type':'application/json'}
@@ -28,6 +28,9 @@ export async function homeSubscription(source, home, conversion, authorize, pers
   const alias = personal && /^[a-z][a-z0-9_-]{1,31}$/i.test(source) ? source.toLowerCase() : ''
   let sources = alias ? [] : source.split(/[|\n]/).map(x=>x.trim()).filter(Boolean)
   let nodes = []
+  if (homeOnly && (edition !== 'work' || sources.length || (!home && !alias))) {
+    throw Error('请仅填写家庭 SOCKS5 或已登记的账号')
+  }
   if (!sources.every(x=>/^https:\/\//i.test(x))) {
     const url = new URL(conversion, location.href)
     if (url.origin !== location.origin || !url.pathname.endsWith('/sub') || url.username || url.password) throw Error('节点转换只支持本站后端')
@@ -40,7 +43,7 @@ export async function homeSubscription(source, home, conversion, authorize, pers
     nodes = data.proxies || []
   }
   const r = await fetch('/subw/profiles/v1/',{...options,method:'POST',headers,
-    body:JSON.stringify({sources,nodes,home,edition,alias})})
+    body:JSON.stringify({sources,nodes,home,edition,alias,homeOnly})})
   if (personal && r.status === 403) throw Error('订阅链接格式不正确')
   if (r.status === 422) throw Error('请填写该用户的家庭 SOCKS5，或选择详尽版')
   if (r.status !== 201) throw Error('发布失败，请核对权限、订阅源与家庭入口')

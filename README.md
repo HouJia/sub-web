@@ -2,7 +2,7 @@
 
 使用 Node 24 和 Yarn 1。安装依赖后执行 node --test tests/*.mjs、yarn build、yarn test:e2e。Docker 默认 /subw/ 路径，配置脚本由容器生成。普通转换默认同源 /subapi，短链入口保持禁用，上传需要另配可信接口。禁止将敏感订阅交给第三方服务。普通链接可被反向代理记录。
 
-Subweb 提供界面和请求转发。普通转换使用 /subapi，私有部署可启用 SUBWEB_PROFILES=true，将 /subw/profiles/v1/ 转发到同一私有网络内的 subconverter:18531。订阅服务保存输入，SubConverter 生成 YAML。详尽版使用统一模板，精简版额外增加旁路由。两个版本使用同一生成按钮，旧地址继续有效。
+Subweb 提供界面和请求转发。普通转换使用 /subapi，私有部署可启用 SUBWEB_PROFILES=true，将 /subw/profiles/v1/ 转发到同一私有网络内的 subconverter:18531。订阅服务保存输入，SubConverter 生成 YAML。详尽版使用统一模板，精简版增加家庭 SOCKS5。勾选「仅使用家庭 SOCKS5」时可以留空订阅链接，或用个人简称读取已登记的家庭入口。两个版本使用同一生成按钮，旧地址继续有效。
 
 运行 bash deploy/nas/deploy-to-qnap.sh 只传送候选，不替换线上容器。先指定 NAS_HOST 与 DOCKER_REMOTE，在独立回环端口测试子路径、版本、默认后端和凭据存储，再按部署授权决定切换。失败保留原容器。
 
