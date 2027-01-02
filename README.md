@@ -6,6 +6,16 @@ Subweb 提供界面和请求转发。普通转换使用 /subapi，私有部署�
 
 运行 bash deploy/nas/deploy-to-qnap.sh 只传送候选，不替换线上容器。先指定 NAS_HOST 与 DOCKER_REMOTE，在独立回环端口测试子路径、版本、默认后端和凭据存储，再按部署授权决定切换。失败保留原容器。
 
+## 前端与网关的职责
+
+[上游 Subweb](https://github.com/CareyWang/sub-web) 提供表单和订阅链接生成界面，转换由 [SubConverter](https://github.com/tindy2013/subconverter) 执行。本仓前端只收集输入、请求登记、展示链接。随前端部署的 Nginx 是独立的网关职责，见 [路由表](nginx.subw.conf)。
+
+- /subw/ 提供页面。/subapi/sub 和版本接口转发到转换器的 25500 端口。
+- /subw/profiles/v1/ 与 /profiles/v1/ 转发到转换器的 18531 端口。前端使用前者登记输入，客户端取回的是后端实时转换的结果。路径含 subw 不代表前端持有文件。
+- /terminal-profile/ 由外层网关提供静态成品，发布者是终端配置维护工具。禁止在前端存放个人订阅、节点清单或静态成品。
+
+迁移网关时先独立验证两种订阅的读写职责，再变更新链接的生成位置。旧链接需持续可用，切换后核对真实客户端刷新。
+
 ## 来源与发布
 
 upstreams.json 记录本轮固定来源。merge 项用 git merge-base --is-ancestor 复核，review 只表示功能对照。开发线 jace/dev，交付线 jace/main。只读更新来源后先比较历史，再建独立任务树集成。不得将上游自动发行流程当成本仓发布授权。
@@ -16,6 +26,6 @@ upstreams.json 记录本轮固定来源。merge 项用 git merge-base --is-ances
 
 只在可信 HTTPS 页面操作。旧订阅继续可用，家庭凭据不写入转换 URL。新组合保存在私有服务，链接持有人可读，撤销继续使用已授权的 DELETE 接口。
 
-更新时间 2027-01-01 10:50:31 CST (UTC+8)
+更新时间 2027-01-02 12:47:26 CST (UTC+8)
 
 私有目录 accounts.json 按账号保存 source 和可选 home。订阅框输入已登记的简称即可生成，无需浏览器票据或 Cookie。空值不采用默认账号。详尽版不含家庭入口，精简版可手填替换 SOCKS5。知道简称的人可以生成含凭据的订阅，部署时请自行评估访问范围。
