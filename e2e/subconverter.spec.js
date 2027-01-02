@@ -7,7 +7,7 @@ const CONFIG_UPLOAD_API = '/__e2e/upload'
 const SOURCE = 'https://source.example/sub?token=abc'
 
 const test = base.extend({
-  page: async ({ page, context, baseURL }, use) => {
+  page: async ({ page, context, baseURL }, use, testInfo) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -29,7 +29,9 @@ const test = base.extend({
     await page.route('**/__e2e/backend/version', route => route.fulfill({ body: 'subconverter v0.9.0-e2e backend\n' }))
 
     await use(page)
-    expect(errors, '页面运行时错误').toEqual([])
+    const expected = testInfo.title.startsWith('新组合同源发布') ?
+      ['Failed to load resource: the server responded with a status of 403 (Forbidden)'] : []
+    expect(errors, '页面运行时错误').toEqual(expected)
   }
 })
 
@@ -245,17 +247,14 @@ test('普通 SOCKS5 节点支持直连转换链接', async ({ page }) => {
 })
 
 test('已登记组合自动授权新建，仅向同源私有服务提交', async ({page}) => {
-  const {seal}=await import('../src/utils/recoverProfile.mjs')
   const source='https://example.org/private-canary'
   const home='socks5://demo:secret-canary@home.example.org:1080'
-  const link='https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml'
-  const record=await seal(source,home,link)
-  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PUBLISH:true,PRIVATE_PROFILE:record,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__='+JSON.stringify({PUBLISH:true,VITE_SUBCONVERTER_DEFAULT_BACKEND:new URL(BACKEND,page.url()).href})}))
   await page.reload()
   const id='b'.repeat(43)+'.yaml'
   await page.route('**/profiles/v1/**', r=>r.fulfill({status:201,body:id}))
   const leaks=[]
-  page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(new URL(r.url()).pathname==='/subapi/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
+  page.on('request',r=>{if(/canary|editor-key/.test(r.url()+(new URL(r.url()).pathname==='/subapi/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
   await sourceInput(page).fill(source)
   await page.getByText('详尽版',{exact:true}).click()
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(1)
@@ -270,7 +269,7 @@ test('已登记组合自动授权新建，仅向同源私有服务提交', async
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
   await page.getByText('精简版',{exact:true}).click()
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveValue(home)
-  expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|terminal-profile/)
+  expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|editor-key/)
   expect(leaks).toEqual([])
 })
 
@@ -282,7 +281,8 @@ test('新组合同源发布不发送原链接，清空家庭入口后重置结�
   await page.route('**/profiles/v1/**',async r=>{
     const q=r.request()
     if(q.method()==='GET') return r.fulfill({status:200,body:''})
-    seen.push([q.method(),JSON.stringify([q.headers(),q.postData(),q.url()]).includes('terminal-profile'),q.headers().authorization?.length])
+    if(q.headers()['x-subconverter-defaults']) return r.fulfill({status:403})
+    seen.push([q.method(),JSON.stringify([q.headers(),q.postData(),q.url()]).includes('editor-key'),q.headers().authorization?.length])
     await r.fulfill(q.method()==='POST'?{status:201,body:id}:{status:204})
   })
   await sourceInput(page).fill('https://example.org/new')
@@ -290,10 +290,10 @@ test('新组合同源发布不发送原链接，清空家庭入口后重置结�
   await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill('socks5://test:pw@home.example.org:1080')
   await page.getByRole('button',{name:'生成订阅链接'}).click()
-  await page.locator('.el-message-box input').fill('https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml')
+  await page.locator('.el-message-box input').fill('x'.repeat(43))
   await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue(new URL('/subapi/profiles/v1/'+id,page.url()).href)
-  expect(seen).toEqual([['POST',false,71]])
+  expect(seen).toEqual([['POST',false,50]])
   await page.getByText('详尽版',{exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
 })
@@ -388,6 +388,7 @@ test('默认基础模式，第三方 SOCKS 与家庭入口同行独立提交', a
   await expect(home).toHaveValue(family)
   const data=[]
   await page.route('**/profiles/v1/',r=>{
+    if(r.request().headers()['x-subconverter-defaults'])return r.fulfill({status:403})
     data.push(r.request().postDataJSON())
     return r.fulfill({status:201,body:'s'.repeat(43)+'.yaml'})
   })
@@ -412,7 +413,8 @@ test('预览后原址更新，编辑密钥不进入链接', async ({page})=>{
   await page.getByRole('button',{name:'编辑已有订阅'}).click()
   const dialog=page.getByRole('dialog')
   await dialog.locator('input').first().fill(address)
-  await dialog.locator('input[type=password]').fill('k'.repeat(43))
+  await dialog.locator('input[type=file]').setInputFiles({name:'editor-key.txt',mimeType:'text/plain',buffer:Buffer.from('k'.repeat(43))})
+  await expect(dialog.locator('input[type=password]')).toHaveValue('k'.repeat(43))
   await dialog.getByText('读取配置').click()
   await expect(dialog.locator('textarea')).toHaveValue(SOURCE)
   await dialog.locator('textarea').fill('https://example.org/new')

@@ -3,10 +3,16 @@
     :close-on-click-modal="false" @closed="$emit('close')">
     <el-form label-position="top" :disabled="busy">
       <el-form-item label="动态订阅链接">
-        <el-input v-model.trim="url" :disabled="!!revision" autocomplete="off" />
+        <el-input v-model.trim="url" :disabled="!!revision" placeholder="粘贴 /subapi/profiles/v1/ 订阅地址" autocomplete="off" />
       </el-form-item>
       <el-form-item label="订阅管理密钥">
-        <el-input v-model.trim="key" type="password" autocomplete="off" :disabled="!!revision" />
+        <div class="key-input">
+          <el-input v-model.trim="key" type="password" autocomplete="off" :disabled="!!revision"
+            placeholder="粘贴密钥或选择本机密钥文件" />
+          <el-button v-if="!revision" @click="fileInput.click()">选择文件</el-button>
+          <input ref="fileInput" type="file" accept=".txt" hidden @change="loadKey" />
+        </div>
+        <small v-if="!revision">仅编辑需要密钥。可从私有订阅附件中选择 editor-key.txt。</small>
       </el-form-item>
       <template v-if="revision">
         <el-form-item label="订阅地址与节点">
@@ -46,6 +52,22 @@ const props = defineProps({address: String})
 defineEmits(['close'])
 const url = ref(props.address)
 const key = ref('')
+const fileInput = ref(null)
+async function loadKey(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  event.target.value = ''
+  key.value = ''
+  message.value = ''
+  try {
+    if (file.size > 128) throw Error()
+    const value = (await file.text()).trim()
+    if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw Error()
+    key.value = value
+  } catch {
+    message.value = '请重新选择订阅管理密钥文件。'
+  }
+}
 const revision = ref('')
 const format = ref('')
 const edition = ref('')
@@ -115,3 +137,9 @@ async function submit(action) {
   }
 }
 </script>
+
+<style scoped>
+.key-input { display: flex; gap: 8px; width: 100%; }
+.key-input :deep(.el-input) { min-width: 0; }
+small { color: #52657c; line-height: 1.6; margin-top: 6px; }
+</style>

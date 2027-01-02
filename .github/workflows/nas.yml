@@ -21,16 +21,13 @@ jobs:
         with:
           node-version: '24'
       - run: yarn install --frozen-lockfile
-      - run: yarn lint && node --test tests/*.mjs && yarn build
-      - run: yarn playwright install --with-deps chromium && yarn test:e2e
+      - run: yarn playwright install --with-deps chromium
+      - run: bash deploy/nas/preflight.sh
       - uses: actions/upload-artifact@v4
         with:
           name: web-dist
           path: dist/
           if-no-files-found: error
-      - run: docker build --build-arg VITE_BUILD_SHA --platform linux/amd64 -t "$IMAGE" .
-      - run: docker run --rm "$IMAGE" nginx -t
-      - run: bash docker/test-store.sh
       - run: |
           docker save "$IMAGE" | gzip -1 > image.tar.gz
           sha256sum image.tar.gz > SHA256SUMS

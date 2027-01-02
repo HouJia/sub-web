@@ -1,14 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {seal,recover} from '../src/utils/recoverProfile.mjs'
-test('只有同一组已登记输入可恢复，名称不影响结果',async()=>{
-  const sub='https://example.org/sub?id=private', home='socks5://test:pass@home.example.org:1080'
-  const link='https://example.org/terminal-profile/'+'a'.repeat(43)+'.yaml'
-  const sealed=await seal(sub,home,link)
-  assert.equal(await recover(sub,home+'#name',sealed),link)
-  assert.ok(!JSON.stringify(sealed).includes('example.org'))
-  await assert.rejects(recover(sub+'2',home,sealed))
-  await assert.rejects(recover(sub,home.replace('pass','wrong'),sealed))
-  await assert.rejects(recover(sub,home,{...sealed,data:'AA=='}))
-  await assert.rejects(seal(sub,home,'http://example.org'))
+import {homeSubscription} from '../src/utils/homeSubscription.mjs'
+
+test('已登记输入由后端校验，未知组合请求独立密钥，链接不能充当管理密钥',async()=>{
+ const saved=Object.getOwnPropertyDescriptors(globalThis)
+ const source='https://example.org/sub?id=private'
+ const home='socks5://test:pass@home.example.org:1080'
+ const key='a'.repeat(43)
+ const requests=[]
+ try {
+   globalThis.window={isSecureContext:true,__SUB_WEB_CONFIG__:{PUBLISH:true}}
+   globalThis.location={origin:'https://example.org',protocol:'https:'}
+   globalThis.fetch=async (url,options)=>{
+     requests.push({url,headers:{...options.headers},body:options.body})
+     const data=JSON.parse(options.body)
+     if (data.home!==home && !options.headers.Authorization) return new Response('',{status:403})
+     return new Response('b'.repeat(43)+'.yaml',{status:201})
+   }
+   await homeSubscription(source,home,'',()=>assert.fail('unexpected prompt'))
+   assert.equal(requests[0].headers['X-Subconverter-Defaults'],'1')
+   assert.equal(requests[0].headers.Authorization,undefined)
+   await homeSubscription(source,home+'2','',()=>key)
+   assert.equal(requests[2].headers.Authorization,'Bearer '+key)
+   assert.ok(requests.every(x=>x.url==='/subapi/profiles/v1/' && !x.body.includes(key)))
+   await assert.rejects(homeSubscription(source,home+'2','',()=>source),/管理密钥/)
+ } finally {
+   for(const name of ['window','location','fetch']){
+     if(saved[name]) Object.defineProperty(globalThis,name,saved[name])
+     else delete globalThis[name]
+   }
+ }
 })
