@@ -59,7 +59,7 @@
                   <span>③ {{ details[3] }}</span>
                   <div v-if="publicTemplate" class="template-link">
                     <a :href="publicTemplate" target="_blank" rel="noopener noreferrer">查看公开模板（Gist）</a>
-                    <div>公开模板只有通用规则。导入私有配置请使用下方生成的订阅链接。</div>
+                    <div>公开模板没有节点。请将下方生成的订阅短链导入客户端。</div>
                   </div>
                 </div>
               </el-form-item>
@@ -170,37 +170,23 @@
 
               <el-divider />
 
-              <el-form-item label="定制订阅:">
+              <el-form-item :label="managed ? '订阅短链:' : '定制订阅:'">
                 <el-input class="copy-content" disabled :model-value="customSubUrl">
                   <template #append>
                     <el-button :icon="DocumentCopy" @click="copyToClipboard(customSubUrl)">复制</el-button>
                   </template>
                 </el-input>
               </el-form-item>
-              <el-form-item v-if="advanced === '2' || shortLinksEnabled" label="订阅短链:">
-                <el-input class="copy-content" disabled :model-value="curtomShortSubUrl">
-                  <template #append>
-                    <el-button :disabled="!curtomShortSubUrl" :icon="DocumentCopy" @click="copyToClipboard(curtomShortSubUrl)">复制</el-button>
-                  </template>
-                </el-input>
-              </el-form-item>
-
+              <p v-if="managed" class="link-note">持有短链即可下载和编辑配置，请私下保存。更新后，各设备刷新原地址即可。</p>
               <!-- 操作按钮组 -->
               <el-form-item class="actions-row" label-width="0px">
                 <el-button
                   type="primary"
                   @click="makeUrlClick"
                   :disabled="!canGenerateUrl">
-                  生成订阅链接
+                  {{ managed ? '生成短链' : '生成订阅链接' }}
                 </el-button>
-                <el-button v-if="managed" :disabled="publishing" @click="editing = true">编辑已有订阅</el-button>
-                <el-button
-                  v-if="advanced === '2' || shortLinksEnabled" :title="shortLinkHint"
-                  @click="makeShortUrlClick"
-                  :loading="loading"
-                  :disabled="!canGenerateShortUrl">
-                  生成短链接
-                </el-button>
+                <el-button v-if="managed" :disabled="publishing" @click="editing = true">编辑短链</el-button>
               </el-form-item>
 
               <el-form-item class="actions-row" label-width="0px">
@@ -222,10 +208,10 @@
                   @click="importMobile">一键导入 {{ form.clientType === 'loon' ? 'Loon' : 'Egern' }}</el-button>
                 <span v-else-if="format === 'quanx' && customSubUrl">在 Quantumult X 的配置文件中粘贴订阅地址。</span>
                 <el-button
-                  v-if="advanced === '2'" @click="dialogLoadConfigVisible = true"
+                  v-if="advanced === '2' && !managed" @click="dialogLoadConfigVisible = true"
                   :icon="CopyDocument"
                   :loading="loading">
-                  从 URL 解析
+                  解析完整链接
                 </el-button>
               </el-form-item>
             </el-form>
@@ -287,7 +273,6 @@ import { formatErrorMessage } from '@/utils/formatters'
 
 // 导入服务
 import { BackendService } from '@/services/backendService';
-import { ShortUrlService, shortLinksEnabled, shortLinkNotice } from '@/services/shortUrlService';
 import { ConfigUploadService } from '@/services/configUploadService';
 
 // 导入组件
@@ -320,7 +305,6 @@ export default {
       editing: false,
       sourceNames: "",
       clientGroups: CLIENT_GROUPS,
-      shortLinksEnabled,
       home: '',
       homeOnly: false,
       edition: typeof window !== 'undefined' && window.__SUB_WEB_CONFIG__?.PUBLISH ? 'work' : 'home',
@@ -374,11 +358,6 @@ export default {
       return UploadFilled;
     },
 
-    shortLinkHint() { return shortLinksEnabled ? "" : shortLinkNotice },
-    canGenerateShortUrl() {
-      return shortLinksEnabled && this.customSubUrl.length > 0 && !this.loading;
-    },
-
     sourceHint() {
       const intro = this.managed ? 'HTTPS 订阅地址、账号简称或节点链接' : '订阅地址或节点链接'
       return intro + '，多个链接每行一个或用 | 分隔\n' + nodeSchemes.join(' / ')
@@ -407,12 +386,8 @@ export default {
       return this.generatedLinks.longUrl
     },
 
-    curtomShortSubUrl() {
-      return this.generatedLinks.shortUrl
-    },
-
     loading() {
-      return this.uploading || this.parsing || this.generatedLinks.pending
+      return this.uploading || this.parsing || this.publishing
     }
   },
   watch: {
@@ -497,7 +472,7 @@ export default {
         return false
       }
 
-      window.open('clash://install-config?url=' + encodeURIComponent(this.generatedLinks.importUrl))
+      window.open('clash://install-config?url=' + encodeURIComponent(this.customSubUrl))
     },
 
     clientLabel,
@@ -528,7 +503,7 @@ export default {
           },alias,this.edition,this.homeOnly,this.format,includeHome,this.sourceNames.split('|').map(s=>s.trim()))
           if (source !== this.form.sourceSubUrl.trim()) return
           this.generatedLinks.setLongUrl(result)
-          await this.copyToClipboard(result,'订阅链接已复制')
+          await this.copyToClipboard(result,'订阅短链已复制')
         } catch (e) {
           if (e !== 'cancel' && e !== 'close') this.$message.error(/^(请|本站|发布|验证|节点|转换|订阅链接格式不正确)/.test(e?.message) ? e.message : '生成失败，请核对本站地址和输入')
         } finally { this.publishing = false }
@@ -539,22 +514,6 @@ export default {
         this.copyToClipboard(this.customSubUrl, "定制订阅已复制到剪贴板")
       } else {
         this.$message.error("订阅链接与客户端为必填项")
-      }
-    },
-
-    async makeShortUrlClick() {
-      if (!shortLinksEnabled) return this.$message.warning(shortLinkNotice)
-      if (this.customSubUrl === '') {
-        this.$message.warning('请先生成订阅链接，再获取对应短链接')
-        return false
-      }
-      try {
-        const shortUrl = await this.generatedLinks.shorten(
-          url => ShortUrlService.generateShortUrl(this.$axios, url)
-        )
-        if (shortUrl) await this.copyToClipboard(shortUrl, '短链接已复制到剪贴板')
-      } catch (error) {
-        this.$message.error('短链接获取失败：' + formatErrorMessage(error))
       }
     },
 
@@ -613,7 +572,7 @@ export default {
       if (this.parsing) return
       this.parsing = true
       try {
-        const url = await ShortUrlService.resolveUrl(this.loadConfig)
+        const url = this.loadConfig.trim()
         const result = this.parseUrl(url)
         if (!result.success) {
           this.$message.error(result.message)
@@ -727,6 +686,7 @@ export default {
   flex-basis: 100%;
 }
 .template-link a { color: #2059b4; text-decoration: underline; }
+.link-note { color: #52657c; font-size: 13px; text-align: center; }
 .client-details {
   display: flex;
   flex-wrap: wrap;

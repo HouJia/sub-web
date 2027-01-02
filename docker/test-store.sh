@@ -10,6 +10,7 @@ docker network connect "$network" "$id"
 base=http://$(docker port "$id" 80/tcp | head -1)/subw/
 curl -fsS --retry 6 --retry-delay 1 --retry-all-errors "${base}config.js" | grep -q 'PUBLISH=true'
 curl -fsS "${base}" | grep -q 'config.js'
+curl -fsS "${base}favicon.ico" > /dev/null
 docker exec "$id" sh -ec ' test ! -e /opt/store.mjs; test ! -e /opt/profile.mjs; nginx -t'
 api=${base%subw/}subapi
 curl -fsS "$api/version.txt" | grep -q '^version$'

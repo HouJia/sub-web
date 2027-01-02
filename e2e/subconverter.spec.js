@@ -66,25 +66,17 @@ test('生成订阅链接并复制', async ({ page, baseURL }) => {
   expect(await clipboard(page)).toBe(link.href)
 })
 
-test('生成完整链接后短链仍可见且停用', async ({ page }) => {
-  const button = page.getByRole('button', { name: '生成短链接' })
-  let count = 0
-  await page.route('**/__e2e/short', route => { count++; return route.abort() })
-  await expect(button).toBeDisabled()
-  const link = await generateLink(page)
-  await expect(button).toBeVisible()
-  await expect(button).toBeDisabled()
-  await button.evaluate(el => el.click())
-  await expect(linkInput(page, '订阅短链:')).toHaveValue('')
-  expect(await clipboard(page)).toBe(link)
-  expect(count).toBe(0)
+test('普通转换只提供完整链接', async ({ page }) => {
+  await generateLink(page)
+  await expect(page.getByRole('button', { name: '生成短链' })).toHaveCount(0)
+  await expect(page.getByText('订阅短链:',{exact:true})).toHaveCount(0)
 })
 
 test('解析完整链接并回填表单', async ({ page, baseURL }) => {
   const longUrl = new URL(BACKEND, baseURL).href + 'target=surge&ver=4&url=' + encodeURIComponent(SOURCE) + '&include=JP&udp=true'
   await page.route('**/__e2e/backend/sub?*', route => route.fulfill({ body: '' }))
 
-  await page.getByRole('button', { name: '从 URL 解析' }).click()
+  await page.getByRole('button', { name: '解析完整链接' }).click()
   const dialog = page.locator('.el-dialog', { hasText: '解析 Subconverter 链接' })
   await dialog.getByRole('textbox').fill(longUrl)
   await dialog.getByRole('button', { name: '确 定' }).click()
@@ -127,16 +119,16 @@ test('进阶模式完整渲染所有组件', async ({ page }) => {
       .map(el => el.localName))])
   expect(unresolved, '未解析的组件标签').toEqual([])
 
-  for (const label of ['模式设置:', '订阅链接:', '客户端:', '后端地址:', '远程配置:', 'Include:', 'Exclude:', 'FileName:', '定制订阅:', '订阅短链:']) {
+  for (const label of ['模式设置:', '订阅链接:', '客户端:', '后端地址:', '远程配置:', 'Include:', 'Exclude:', 'FileName:', '定制订阅:']) {
     await expect(page.locator('.el-form-item__label', { hasText: label })).toBeVisible()
   }
-  for (const name of ['前往项目仓库', '更多选项', '定制功能', '生成订阅链接', '生成短链接', '上传配置', '一键导入 Clash', '从 URL 解析']) {
+  for (const name of ['前往项目仓库', '更多选项', '定制功能', '生成订阅链接', '上传配置', '一键导入 Clash', '解析完整链接']) {
     await expect(page.getByRole('button', { name })).toBeVisible()
   }
   await expect(page.getByText('平铺节点')).toBeVisible()
   await expect(page.locator('.el-form-item', { hasText: '客户端:' })).toContainText('Clash')
   await expect(page.locator('.el-card__header .svg-icon path')).toHaveCount(1)
-  for (const name of ['上传配置', '一键导入 Clash', '从 URL 解析']) {
+  for (const name of ['上传配置', '一键导入 Clash', '解析完整链接']) {
     await expect(page.getByRole('button', { name }).locator('.el-icon svg')).toBeVisible()
   }
   await expect(page.getByText('隐私提示')).toBeVisible()
@@ -174,7 +166,7 @@ test.describe('桌面布局', () => {
 
     const content = await box(page.locator('.actions-row .el-form-item__content').first())
     const first = await box(page.getByRole('button', { name: '生成订阅链接' }))
-    const last = await box(page.getByRole('button', { name: '生成短链接' }))
+    const last = first
     expect(Math.abs((first.x + last.x + last.width) / 2 - center(content)), '操作按钮未居中').toBeLessThanOrEqual(2)
   })
 })
@@ -206,7 +198,7 @@ test.describe('移动端布局', () => {
 
     await expectOptionsInOneRow(page)
 
-    for (const name of ['生成订阅链接', '生成短链接', '上传配置', '一键导入 Clash', '从 URL 解析']) {
+    for (const name of ['生成订阅链接', '上传配置', '一键导入 Clash', '解析完整链接']) {
       const button = await box(page.getByRole('button', { name }))
       expect(button.x, name + ' 左侧溢出').toBeGreaterThanOrEqual(0)
       expect(button.x + button.width, name + ' 右侧溢出').toBeLessThanOrEqual(375)
@@ -214,7 +206,7 @@ test.describe('移动端布局', () => {
   })
 
   test('弹窗、输入框和确认按钮不溢出', async ({ page }) => {
-    for (const [name, title] of [['上传配置', 'Remote config upload'], ['从 URL 解析', '解析 Subconverter 链接']]) {
+    for (const [name, title] of [['上传配置', 'Remote config upload'], ['解析完整链接', '解析 Subconverter 链接']]) {
       await page.getByRole('button', { name, exact: true }).click()
       const dialog = page.locator('.el-dialog', { hasText: title })
       await expect(dialog).toBeVisible()
@@ -261,12 +253,12 @@ test('已登记组合自动授权新建，仅向同源私有服务提交', async
   await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill(home)
   await expect(page.locator('.restore,.local-profile,.local-file')).toHaveCount(0)
-  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  await page.getByRole('button',{name:'生成短链'}).click()
   const result=new URL('/subapi/profiles/v1/'+id,page.url()).href
-  await expect(linkInput(page,'定制订阅:')).toHaveValue(result)
+  await expect(linkInput(page,'订阅短链:')).toHaveValue(result)
   expect(await clipboard(page)).toBe(result)
   await page.getByText('详尽版',{exact:true}).click()
-  await expect(linkInput(page,'定制订阅:')).toHaveValue('')
+  await expect(linkInput(page,'订阅短链:')).toHaveValue('')
   await page.getByText('精简版',{exact:true}).click()
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveValue(home)
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|editor-key/)
@@ -289,13 +281,13 @@ test('新组合同源发布不发送原链接，清空家庭入口后重置结�
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(1)
   await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill('socks5://test:pw@home.example.org:1080')
-  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  await page.getByRole('button',{name:'生成短链'}).click()
   await page.locator('.el-message-box input').fill('x'.repeat(43))
   await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
-  await expect(linkInput(page,'定制订阅:')).toHaveValue(new URL('/subapi/profiles/v1/'+id,page.url()).href)
+  await expect(linkInput(page,'订阅短链:')).toHaveValue(new URL('/subapi/profiles/v1/'+id,page.url()).href)
   expect(seen).toEqual([['POST',false,50]])
   await page.getByText('详尽版',{exact:true}).click()
-  await expect(linkInput(page,'定制订阅:')).toHaveValue('')
+  await expect(linkInput(page,'订阅短链:')).toHaveValue('')
 })
 test('普通浏览器按输入生成两版，空输入禁用',async({page})=>{
   await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__={PUBLISH:true}'}))
@@ -308,7 +300,7 @@ test('普通浏览器按输入生成两版，空输入禁用',async({page})=>{
   await page.reload()
   const source=sourceInput(page)
   await expect(source).toHaveValue('')
-  const go=page.getByRole('button',{name:'生成订阅链接'})
+  const go=page.getByRole('button',{name:'生成短链'})
   await expect(go).toBeDisabled()
   await source.fill('alpha')
   await page.getByText('详尽版',{exact:true}).click()
@@ -359,13 +351,13 @@ test('三款手机客户端使用专属地址，切换家庭入口后清除旧�
     await page.locator('.el-form-item').filter({hasText:'客户端:'}).locator('.el-select').click()
     await page.getByRole('option',{name:new RegExp('^'+name)}).click()
     await expect(page.getByText('精简版',{exact:true}).locator('..').locator('input')).toBeChecked()
-    await page.getByRole('button',{name:'生成订阅链接'}).click()
+    await page.getByRole('button',{name:'生成短链'}).click()
     await expect.poll(()=>requests.at(-1)?.format).toBe(format)
-    await expect(linkInput(page,'定制订阅:')).toHaveValue(/\/subapi\/profiles\/v1\//)
+    await expect(linkInput(page,'订阅短链:')).toHaveValue(/\/subapi\/profiles\/v1\//)
     const label=page.getByText('包含家庭 SOCKS5',{exact:true})
     await label.click()
-    await expect(linkInput(page,'定制订阅:')).toHaveValue('')
-    await page.getByRole('button',{name:'生成订阅链接'}).click()
+    await expect(linkInput(page,'订阅短链:')).toHaveValue('')
+    await page.getByRole('button',{name:'生成短链'}).click()
     await expect.poll(()=>requests.at(-1)?.includeHome).toBe(false)
     await label.click()
   }
@@ -392,29 +384,29 @@ test('默认基础模式，第三方 SOCKS 与家庭入口同行独立提交', a
     data.push(r.request().postDataJSON())
     return r.fulfill({status:201,body:'s'.repeat(43)+'.yaml'})
   })
-  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  await page.getByRole('button',{name:'生成短链'}).click()
   await page.locator('.el-message-box input').fill('a'.repeat(43))
   await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
   await expect.poll(()=>data.length).toBe(1)
   expect(data[0]).toMatchObject({links:[node],home:family,edition:'home',homeOnly:false})
 })
 
-test('预览后原址更新，编辑密钥不进入链接', async ({page})=>{
+test('仅用短链读取和原址更新', async ({page})=>{
   await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__={PUBLISH:true}'}))
   await page.reload()
   const address = new URL('/subapi/profiles/v1/'+'t'.repeat(43)+'.yaml',page.url()).href
   const calls=[]
   await page.route('**/profiles/v1/**',r=>{
     const q=r.request()
+    expect(q.headers().authorization).toBeUndefined()
     calls.push([q.method(),q.url(),q.headers()['if-match'],q.postDataJSON()])
     const input={sources:[SOURCE],home:'',format:'clash',edition:'work'}
     return r.fulfill({json:q.url().endsWith('/edit')?{input,revision:'first'}:{revision:'second',sources:1}})
   })
-  await page.getByRole('button',{name:'编辑已有订阅'}).click()
+  await page.getByRole('button',{name:'编辑短链'}).click()
   const dialog=page.getByRole('dialog')
   await dialog.locator('input').first().fill(address)
-  await dialog.locator('input[type=file]').setInputFiles({name:'editor-key.txt',mimeType:'text/plain',buffer:Buffer.from('k'.repeat(43))})
-  await expect(dialog.locator('input[type=password]')).toHaveValue('k'.repeat(43))
+  await expect(dialog.locator('input[type=file]')).toHaveCount(0)
   await dialog.getByText('读取配置').click()
   await expect(dialog.locator('textarea')).toHaveValue(SOURCE)
   await dialog.locator('textarea').fill('https://example.org/new')

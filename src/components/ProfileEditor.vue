@@ -1,31 +1,12 @@
 <template>
-  <el-dialog :model-value="true" title="编辑已有订阅" width="min(560px, 94vw)"
+  <el-dialog :model-value="true" title="编辑订阅短链" width="min(560px, 94vw)"
     :close-on-click-modal="false" @closed="$emit('close')">
     <el-form label-position="top" :disabled="busy">
-      <el-form-item label="动态订阅链接">
-        <el-input v-model.trim="url" :disabled="!!revision" placeholder="粘贴 /subapi/profiles/v1/ 订阅地址" autocomplete="off" />
+      <el-form-item label="订阅短链">
+        <el-input v-model.trim="url" :disabled="!!revision" placeholder="粘贴本站生成的订阅短链" autocomplete="off" />
       </el-form-item>
-      <el-form-item label="订阅管理密码或密钥">
-        <div class="key-input">
-          <el-input v-model.trim="key" type="password" autocomplete="off" :disabled="!!revision"
-            placeholder="输入管理密码或选择密钥文件" />
-          <el-button v-if="!revision" @click="fileInput.click()">选择文件</el-button>
-          <input ref="fileInput" type="file" accept=".txt" hidden @change="loadKey" />
-        </div>
-        <small v-if="!revision">首次使用可选 editor-key.txt。读取后可设置自己的管理密码。</small>
-      </el-form-item>
+      <small v-if="!revision">持有短链的人可以查看来源和修改配置。请私下保存。</small>
       <template v-if="revision">
-        <el-button text type="primary" @click="changing = !changing">设置管理密码</el-button>
-        <template v-if="changing">
-          <p>所有订阅共用此密码。设置后原密钥失效，已导入的订阅地址继续使用。</p>
-          <el-form-item label="新密码（12 至 128 个字符）">
-            <el-input v-model="password" type="password" autocomplete="new-password" />
-          </el-form-item>
-          <el-form-item label="确认新密码">
-            <el-input v-model="confirmPassword" type="password" autocomplete="new-password" />
-          </el-form-item>
-          <el-button :disabled="!password || password !== confirmPassword" @click="submit('password')">确认更换管理密码</el-button>
-        </template>
         <el-form-item label="订阅地址与节点">
           <el-input v-model="source" type="textarea" :rows="4" autocomplete="off" />
         </el-form-item>
@@ -57,31 +38,11 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { splitSources, managementHeader } from '@/utils/homeSubscription.mjs'
+import { splitSources } from '@/utils/homeSubscription.mjs'
 
 const props = defineProps({address: String})
 defineEmits(['close'])
 const url = ref(props.address)
-const key = ref('')
-const changing = ref(false)
-const password = ref('')
-const confirmPassword = ref('')
-const fileInput = ref(null)
-async function loadKey(event) {
-  const file = event.target.files[0]
-  if (!file) return
-  event.target.value = ''
-  key.value = ''
-  message.value = ''
-  try {
-    if (file.size > 128) throw Error()
-    const value = (await file.text()).trim()
-    if (!/^[A-Za-z0-9_-]{43}$/.test(value)) throw Error()
-    key.value = value
-  } catch {
-    message.value = '请重新选择订阅管理密钥文件。'
-  }
-}
 const revision = ref('')
 const format = ref('')
 const edition = ref('')
@@ -99,22 +60,15 @@ watch([source, names, home, edition], () => {
 async function submit(action) {
   if (!window.isSecureContext || !url.value.startsWith(location.origin + '/subapi/profiles/v1/') ||
     !/^\/subapi\/profiles\/v1\/[A-Za-z0-9_-]{43}\.(yaml|json|conf)$/.test(url.value.slice(location.origin.length))) {
-    message.value = '请填写本站的 HTTPS 动态订阅链接。'
-    return
-  }
-  if (!key.value) {
-    message.value = '请填写订阅管理密码或密钥。'
+    message.value = '请填写本站的 HTTPS 订阅短链。'
     return
   }
   busy.value = true
   message.value = ''
   try {
-    const headers = {'content-type':'application/json', authorization:managementHeader(key.value)}
+    const headers = {'content-type':'application/json'}
     const payload = {}
-    if (action === 'password') {
-      if (password.value !== confirmPassword.value || managementHeader(password.value).startsWith('Bearer ')) throw Error()
-      payload.password = password.value
-    } else if (action !== 'edit') {
+    if (action !== 'edit') {
       const {sources, links} = splitSources(source.value)
       Object.assign(payload, {sources, links, home:home.value, edition:edition.value,
         labels:names.value ? names.value.split('|').map(x=>x.trim()) : [],
@@ -126,18 +80,13 @@ async function submit(action) {
       redirect:'error', cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer'
     })
     if (!result.ok) {
-      message.value = ({400:'密码需有 12 至 128 个字符，避免使用账号简称。',403:'管理密码或密钥验证失败。',404:'订阅不存在。',409:'请关闭并重新读取最新配置。',
+      message.value = ({400:'请检查订阅参数。',403:'请在本站打开编辑窗口。',404:'订阅不存在。',409:'请关闭并重新读取最新配置。',
         422:'转换失败，请检查来源、节点和家庭地址。'})[result.status] || '操作失败，请重新读取配置。'
       preview.value = null
       return
     }
     const data = await result.json()
-    if (action === 'password') {
-      key.value = password.value
-      password.value = confirmPassword.value = ''
-      changing.value = false
-      message.value = '管理密码已更新。'
-    } else if (action === 'edit') {
+    if (action === 'edit') {
       const input = data.input
       source.value = [...input.sources,...(input.links || [])].join('\n')
       names.value = (input.labels || []).join('|')
@@ -161,7 +110,5 @@ async function submit(action) {
 </script>
 
 <style scoped>
-.key-input { display: flex; gap: 8px; width: 100%; }
-.key-input :deep(.el-input) { min-width: 0; }
 small { color: #52657c; line-height: 1.6; margin-top: 6px; }
 </style>

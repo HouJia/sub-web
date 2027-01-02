@@ -9,7 +9,6 @@ const { default: page } = await server.ssrLoadModule('/src/views/Subconverter.vu
 const { useSubscription, createSubscriptionForm } = await server.ssrLoadModule('/src/composables/useSubscription.js')
 const { useGeneratedLinks } = await server.ssrLoadModule('/src/composables/useGeneratedLinks.js')
 const { ConfigUploadService } = await server.ssrLoadModule('/src/services/configUploadService.js')
-const { ShortUrlService } = await server.ssrLoadModule('/src/services/shortUrlService.js')
 const { makeUrl, parseUrl } = useSubscription('https://default.example/sub?')
 
 
@@ -49,16 +48,12 @@ test('invalid import leaves the current form unchanged', async () => {
   assert.deepEqual(vm.form, original)
 })
 
-test('短链停用期间重新生成仍无短链', async () => {
-  const vm = createPage()
-  vm.$axios = { post: async () => ({ data: { Code: 1, ShortUrl: 'https://short.example/A' } }) }
-  vm.makeUrlClick()
-  await vm.makeShortUrlClick()
-  vm.form.sourceSubUrl = 'https://source.example/B'
-  vm.makeUrlClick()
-  assert.equal(vm.curtomShortSubUrl, '')
+test('重新生成时替换旧链接', () => {
+  const links = useGeneratedLinks()
+  links.setLongUrl('A')
+  links.setLongUrl('B')
+  assert.equal(links.longUrl, 'B')
 })
-
 
 function deferred() {
   let resolve, reject
@@ -159,56 +154,9 @@ test('generation validates required values and chooses the configured backend in
   assert.equal(output.searchParams.get('target'), 'clash')
 })
 
-test('late response for A cannot replace B or end B’s pending state', async () => {
-  const links = useGeneratedLinks()
-  const a = deferred(), b = deferred()
-  links.setLongUrl('A')
-  const pendingA = links.shorten(() => a.promise)
-  links.setLongUrl('B')
-  const pendingB = links.shorten(() => b.promise)
-  a.resolve('short A')
-  assert.equal(await pendingA, null)
-  assert.equal(links.importUrl, 'B')
-  assert.equal(links.pending, true)
-  b.resolve('short B')
-  assert.equal(await pendingB, 'short B')
-  assert.equal(links.importUrl, 'short B')
-  assert.equal(links.pending, false)
-})
-
-test('obsolete errors are ignored; current failures reset pending and allow retry', async () => {
-  const links = useGeneratedLinks()
-  const a = deferred()
-  links.setLongUrl('A')
-  const pending = links.shorten(() => a.promise)
-  links.setLongUrl('B')
-  a.reject(new Error('old error'))
-  assert.equal(await pending, null)
-  await assert.rejects(links.shorten(async () => { throw new Error('current error') }), /current error/)
-  assert.equal(links.pending, false)
-  assert.equal(links.importUrl, 'B')
-  await links.shorten(async () => 'short B')
-  assert.equal(links.importUrl, 'short B')
-})
-
-test('duplicate shorten action does not dispatch another request', async () => {
-  const links = useGeneratedLinks()
-  const request = deferred()
-  let calls = 0
-  const shorten = () => { calls++; return request.promise }
-  links.setLongUrl('A')
-  const pending = links.shorten(shorten)
-  assert.equal(await links.shorten(shorten), null)
-  assert.equal(calls, 1)
-  request.resolve('short A')
-  await pending
-})
-
 test('page imports the new long link after regeneration', async () => {
   const vm = createPage()
-  vm.$axios = { post: async () => ({ data: { Code: 1, ShortUrl: 'https://short.example/A' } }) }
   vm.makeUrlClick()
-  await vm.makeShortUrlClick()
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
   let opened
   Object.defineProperty(globalThis, 'window', { configurable: true, value: { open: url => { opened = url } } })
@@ -282,13 +230,9 @@ test('failed upload retains existing remote config and allows retry', async () =
   assert.match(vm.messages[0], /upload rejected/)
 })
 
-test('短链停用时不请求网络，完整链接仍可解析', async () => {
-  let calls = 0
-  const network = () => { calls++ }
-  await assert.rejects(ShortUrlService.generateShortUrl({post: network}, importedUrl), /停用/)
-  await assert.rejects(ShortUrlService.resolveUrl('https://short.example/target-name', network), /停用/)
-  assert.equal(await ShortUrlService.resolveUrl(importedUrl, network), importedUrl)
-  assert.equal(calls, 0)
+test('完整地址在本地解析，短链需通过编辑入口读取', () => {
+  assert.equal(parseUrl(importedUrl).success, true)
+  assert.equal(parseUrl('https://short.example/target-name').success, false)
 })
 
 test('backend version URL is derived from every supported backend form', async () => {

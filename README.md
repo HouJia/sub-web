@@ -2,9 +2,9 @@
 
 推送前通过项目 Node 24、Yarn 1、Playwright Chromium 和 Docker 执行 bash deploy/nas/preflight.sh。与流水线共用检查入口。先运行静态检查、单测和生产构建、浏览器回归，再验证 amd64 镜像、Nginx 语法、同源转发及私有服务隔离。
 
-使用 Node 24 和 Yarn 1。安装依赖后执行 node --test tests/*.mjs、yarn build、yarn test:e2e。Docker 默认 /subw/ 路径，配置脚本由容器生成。普通转换默认同源 /subapi，短链入口保持禁用，上传需要另配可信接口。禁止将敏感订阅交给第三方服务。普通链接可被反向代理记录。
+使用 Node 24 和 Yarn 1。安装依赖后执行 node --test tests/*.mjs、yarn build、yarn test:e2e。Docker 默认 /subw/ 路径，配置脚本由容器生成。普通转换默认同源 /subapi，普通模式仅生成和解析完整链接，上传需要另配可信接口。禁止将敏感订阅交给第三方服务。普通链接可被反向代理记录。
 
-Subweb 提供界面。私有部署启用 SUBWEB_PROFILES=true 后，默认基础模式和精简版。主框接收订阅地址、节点分享链接或已登记简称，普通 SOCKS5 与家庭入口分开。两个 Clash 版本都可以加入家庭入口。使用已登记的节点源或账号简称。每款应用独立生成地址，重新下载即可更新。编辑已有订阅时，输入本站动态地址与管理密钥，读取、预览后更新同一地址。变更输入会取消预览。Anywhere 另行导入节点和路由，Everywhere 按内核选择输出。
+Subweb 提供界面。私有部署启用 SUBWEB_PROFILES=true 后，默认基础模式和精简版。主框接收订阅地址、节点分享链接或已登记简称，普通 SOCKS5 与家庭入口分开。两个 Clash 版本都可以加入家庭入口。使用已登记的节点源或账号简称。每款应用独立生成地址，重新下载即可更新。在私有部署选择编辑短链，粘贴本站短链即可读取、预览和更新原址。短链同时授予下载和编辑权限，务必私下保存。新来源的首次登记仍由维护者授权。变更输入会取消预览。Anywhere 另行导入节点和路由，Everywhere 按内核选择输出。
 
 运行 bash deploy/nas/deploy-to-qnap.sh 只传送候选，不替换线上容器。先指定 NAS_HOST 与 DOCKER_REMOTE，在独立回环端口测试子路径、版本、默认后端和凭据存储，再按部署授权决定切换。失败保留原容器。
 
@@ -30,4 +30,4 @@ upstreams.json 记录本轮固定来源。merge 项用 git merge-base --is-ances
 
 更新时间 2027-01-02 14:03:22 CST (UTC+8)
 
-私有目录 accounts.json 按账号保存 source 和可选 home。订阅框输入已登记的简称即可生成，无需浏览器票据或 Cookie。空值不采用默认账号。详尽版不含家庭入口，精简版可手填替换 SOCKS5。知道简称的人可以生成含凭据的订阅，部署时请自行评估访问范围。
+私有目录 accounts.json 按账号保存 source 和可选 home。订阅框输入已登记的简称即可生成，无需浏览器票据或 Cookie。空值不采用默认账号。两版均可选择家庭入口。知道简称的人可以生成含凭据的订阅，部署时请自行评估访问范围。
