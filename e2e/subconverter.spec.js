@@ -255,14 +255,15 @@ test('已登记组合自动授权新建，仅向同源私有服务提交', async
   const id='b'.repeat(43)+'.yaml'
   await page.route('**/profiles/v1/**', r=>r.fulfill({status:201,body:id}))
   const leaks=[]
-  page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(new URL(r.url()).pathname==='/subw/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
+  page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(new URL(r.url()).pathname==='/subapi/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
   await sourceInput(page).fill(source)
+  await page.getByText('详尽版',{exact:true}).click()
   await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(0)
   await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill(home)
   await expect(page.locator('.restore,.local-profile,.local-file')).toHaveCount(0)
   await page.getByRole('button',{name:'生成订阅链接'}).click()
-  const result=new URL('/subw/profiles/v1/'+id,page.url()).href
+  const result=new URL('/subapi/profiles/v1/'+id,page.url()).href
   await expect(linkInput(page,'定制订阅:')).toHaveValue(result)
   expect(await clipboard(page)).toBe(result)
   await page.getByText('详尽版',{exact:true}).click()
@@ -285,13 +286,13 @@ test('新组合同源发布不发送原链接，清空家庭入口后重置结�
     await r.fulfill(q.method()==='POST'?{status:201,body:id}:{status:204})
   })
   await sourceInput(page).fill('https://example.org/new')
-  await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(0)
+  await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(1)
   await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill('socks5://test:pw@home.example.org:1080')
   await page.getByRole('button',{name:'生成订阅链接'}).click()
   await page.locator('.el-message-box input').fill('https://example.org/terminal-profile/'+'x'.repeat(43)+'.yaml')
   await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
-  await expect(linkInput(page,'定制订阅:')).toHaveValue(new URL('/subw/profiles/v1/'+id,page.url()).href)
+  await expect(linkInput(page,'定制订阅:')).toHaveValue(new URL('/subapi/profiles/v1/'+id,page.url()).href)
   expect(seen).toEqual([['POST',false,71]])
   await page.getByText('详尽版',{exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
@@ -310,6 +311,7 @@ test('普通浏览器按输入生成两版，空输入禁用',async({page})=>{
   const go=page.getByRole('button',{name:'生成订阅链接'})
   await expect(go).toBeDisabled()
   await source.fill('alpha')
+  await page.getByText('详尽版',{exact:true}).click()
   await go.click()
   await expect.poll(()=>posted.length).toBe(1)
   await page.getByText('精简版',{exact:true}).click()
@@ -341,4 +343,30 @@ test('普通窗口错误输入只提示格式，不能透露内部处理',async(
   await expect(page.getByText('订阅链接格式不正确',{exact:true})).toBeVisible()
   await expect(page.locator('body')).not.toContainText(/简称|浏览器授权/)
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
+})
+
+test('三款手机客户端使用专属地址，切换家庭入口后清除旧结果',async({page})=>{
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__={PUBLISH:true}'}))
+  const requests=[]
+  await page.route('**/subapi/profiles/v1/', r=>{
+    const input = r.request().postDataJSON()
+    requests.push(input)
+    return r.fulfill({status:201, body:'d'.repeat(43)+(input.format==='egern'?'.yaml':'.conf')})
+  })
+  await page.reload()
+  await sourceInput(page).fill('alpha')
+  for(const [name,format] of [['QuantumultX','quanx'],['Loon','loon'],['Egern','egern']]){
+    await page.locator('.el-form-item').filter({hasText:'客户端:'}).locator('.el-select').click()
+    await page.getByRole('option',{name,exact:true}).click()
+    await expect(page.getByText('精简版',{exact:true}).locator('..').locator('input')).toBeChecked()
+    await page.getByRole('button',{name:'生成订阅链接'}).click()
+    await expect.poll(()=>requests.at(-1)?.format).toBe(format)
+    await expect(linkInput(page,'定制订阅:')).toHaveValue(/\/subapi\/profiles\/v1\//)
+    const label=page.getByText('包含家庭 SOCKS5',{exact:true})
+    await label.click()
+    await expect(linkInput(page,'定制订阅:')).toHaveValue('')
+    await page.getByRole('button',{name:'生成订阅链接'}).click()
+    await expect.poll(()=>requests.at(-1)?.includeHome).toBe(false)
+    await label.click()
+  }
 })

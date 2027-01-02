@@ -322,7 +322,8 @@ test('个人订阅只向转换后端提交生成参数', async () => {
   const {readFileSync}=await import('node:fs')
   const docker=readFileSync('Dockerfile','utf8')
   const nginx=readFileSync('nginx.subw.conf','utf8')
-  assert.match(nginx,/subconverter:18531/)
+  assert.doesNotMatch(nginx,/18531|profiles\/v1/)
+  assert.match(readFileSync('src/utils/homeSubscription.mjs','utf8'),/\/subapi\/profiles\/v1\//)
   assert.doesNotMatch(docker,/store\.mjs|profile\.mjs|node_modules\/js-yaml/)
 })
 

@@ -2,7 +2,7 @@
 
 使用 Node 24 和 Yarn 1。安装依赖后执行 node --test tests/*.mjs、yarn build、yarn test:e2e。Docker 默认 /subw/ 路径，配置脚本由容器生成。普通转换默认同源 /subapi，短链入口保持禁用，上传需要另配可信接口。禁止将敏感订阅交给第三方服务。普通链接可被反向代理记录。
 
-Subweb 提供界面和请求转发。普通转换使用 /subapi，私有部署可启用 SUBWEB_PROFILES=true，将 /subw/profiles/v1/ 转发到同一私有网络内的 subconverter:18531。订阅服务保存输入，SubConverter 生成 YAML。详尽版使用统一模板，精简版增加家庭 SOCKS5。勾选「仅使用家庭 SOCKS5」时可以留空订阅链接，或用个人简称读取已登记的家庭入口。两个版本使用同一生成按钮，旧地址继续有效。
+Subweb 提供界面。私有部署启用 SUBWEB_PROFILES=true 后，默认精简版。选择 Quantumult X、Loon 或 Egern，可选家庭 SOCKS5。使用已登记的节点源或账号简称。每款应用独立生成地址，重新下载即可更新。
 
 运行 bash deploy/nas/deploy-to-qnap.sh 只传送候选，不替换线上容器。先指定 NAS_HOST 与 DOCKER_REMOTE，在独立回环端口测试子路径、版本、默认后端和凭据存储，再按部署授权决定切换。失败保留原容器。
 
@@ -11,10 +11,10 @@ Subweb 提供界面和请求转发。普通转换使用 /subapi，私有部署�
 [上游 Subweb](https://github.com/CareyWang/sub-web) 提供表单和订阅链接生成界面，转换由 [SubConverter](https://github.com/tindy2013/subconverter) 执行。本仓前端只收集输入、请求登记、展示链接。随前端部署的 Nginx 是独立的网关职责，见 [路由表](nginx.subw.conf)。
 
 - /subw/ 提供页面。/subapi/sub 和版本接口转发到转换器的 25500 端口。
-- /subw/profiles/v1/ 与 /profiles/v1/ 转发到转换器的 18531 端口。前端使用前者登记输入，客户端取回的是后端实时转换的结果。路径含 subw 不代表前端持有文件。
+- /subapi/profiles/v1/ 由外层网关直接转发至转换器 18531。前端只提交输入与显示地址。Loon 和 Egern 可在设备上唤起应用。Quantumult X 在配置文件中粘贴地址。
 - /terminal-profile/ 由外层网关提供静态成品，发布者是终端配置维护工具。禁止在前端存放个人订阅、节点清单或静态成品。
 
-迁移网关时先独立验证两种订阅的读写职责，再变更新链接的生成位置。旧链接需持续可用，切换后核对真实客户端刷新。
+迁移时核验客户端实际刷新、旧路径关闭和日志脱敏。不要通过外部跳转服务转发私有链接。
 
 ## 来源与发布
 
@@ -26,6 +26,6 @@ upstreams.json 记录本轮固定来源。merge 项用 git merge-base --is-ances
 
 只在可信 HTTPS 页面操作。旧订阅继续可用，家庭凭据不写入转换 URL。新组合保存在私有服务，链接持有人可读，撤销继续使用已授权的 DELETE 接口。
 
-更新时间 2027-01-02 12:47:26 CST (UTC+8)
+更新时间 2027-01-02 14:03:22 CST (UTC+8)
 
 私有目录 accounts.json 按账号保存 source 和可选 home。订阅框输入已登记的简称即可生成，无需浏览器票据或 Cookie。空值不采用默认账号。详尽版不含家庭入口，精简版可手填替换 SOCKS5。知道简称的人可以生成含凭据的订阅，部署时请自行评估访问范围。

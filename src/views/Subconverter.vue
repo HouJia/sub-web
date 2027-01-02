@@ -28,14 +28,16 @@
                   :placeholder="'支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
-                <el-radio v-model="edition" value="home" :disabled="publishing">详尽版</el-radio>
+                <el-radio v-model="edition" value="home" :disabled="publishing || mobile">详尽版</el-radio>
                 <el-radio v-model="edition" value="work" :disabled="publishing">精简版</el-radio>
               </el-form-item>
               <el-form-item v-if="edition === 'work'" label="家庭 SOCKS5:">
-                <el-checkbox v-model="homeOnly" :disabled="publishing">仅使用家庭 SOCKS5</el-checkbox>
-                <el-input v-model="home" type="password" autocomplete="off" clearable
+                <el-checkbox v-if="mobile" v-model="includeHome" :disabled="publishing">包含家庭 SOCKS5</el-checkbox>
+                <el-checkbox v-if="!mobile || includeHome" v-model="homeOnly" :disabled="publishing">仅使用家庭 SOCKS5</el-checkbox>
+                <el-input v-if="!mobile || includeHome" v-model="home" type="password" autocomplete="off" clearable
                   :disabled="publishing || !secureHome" placeholder="家庭 SOCKS5 链接（可选）" />
                 <small v-if="!secureHome">家庭入口需要 HTTPS，请用本站安全地址打开。</small>
+                <small v-else-if="mobile && !includeHome">仅使用已登记的海外节点。</small>
                 <small v-else-if="homeOnly">可留空订阅链接，或用已登记的入口。</small>
                 <small v-else-if="home">已启用精简版。家庭入口仅用于本站私有订阅。</small>
               </el-form-item>
@@ -190,12 +192,15 @@
                   :loading="loading">
                   上传配置
                 </el-button>
-                <el-button
+                <el-button v-if="!mobile"
                   @click="clashInstall"
                   :icon="Connection"
                   :disabled="!canImportClash">
                   一键导入 Clash
                 </el-button>
+                <el-button v-else-if="form.clientType !== 'quanx'" :disabled="!customSubUrl"
+                  @click="importMobile">一键导入 {{ form.clientType === 'loon' ? 'Loon' : 'Egern' }}</el-button>
+                <span v-else>在 Quantumult X 的配置文件中粘贴订阅地址。</span>
                 <el-button
                   @click="dialogLoadConfigVisible = true"
                   :icon="CopyDocument"
@@ -292,7 +297,8 @@ export default {
       backendVersion: "",
       home: '',
       homeOnly: false,
-      edition: 'home',
+      edition: typeof window !== 'undefined' && window.__SUB_WEB_CONFIG__?.PUBLISH ? 'work' : 'home',
+      includeHome: true,
       secureHome: typeof window !== 'undefined' && window.isSecureContext,
       publishing: false,
       generatedLinks: useGeneratedLinks(),
@@ -347,6 +353,9 @@ export default {
       return shortLinksEnabled && this.customSubUrl.length > 0 && !this.loading;
     },
 
+    mobile() {
+      return ['quanx', 'loon', 'egern'].includes(this.form.clientType)
+    },
     canGenerateUrl() {
       const hasSource = this.form.sourceSubUrl.trim().length > 0
       return !this.publishing && this.form.clientType &&
@@ -370,6 +379,15 @@ export default {
     }
   },
   watch: {
+    'form.clientType'() {
+      if (this.mobile) this.edition = 'work'
+      this.generatedLinks.setLongUrl('')
+    },
+    includeHome() {
+      this.homeOnly = false
+      this.home = ''
+      this.generatedLinks.setLongUrl('')
+    },
     homeOnly() { this.generatedLinks.setLongUrl('') },
     edition() { this.homeOnly = false; this.home = ''; this.generatedLinks.setLongUrl('') },
     home() { this.generatedLinks.setLongUrl('') },
@@ -427,6 +445,11 @@ export default {
       window.open(CONSTANTS.BACKEND_RELEASE);
     },
 
+    importMobile() {
+      const url = encodeURIComponent(this.customSubUrl)
+      const scheme = this.form.clientType === 'loon' ? 'loon://import?sub=' : 'egern:/profiles/new?url='
+      window.location.assign(scheme + url)
+    },
     clashInstall() {
       if (this.customSubUrl === "") {
         this.$message.error("请先填写必填项，生成订阅链接")
@@ -447,13 +470,15 @@ export default {
       if (this.homeOnly && !alias && this.form.sourceSubUrl.trim()) {
         return this.$message.warning('仅使用家庭 SOCKS5 时，请清空订阅链接')
       }
-      const url = alias || this.homeOnly ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
+      if (this.mobile && !window.__SUB_WEB_CONFIG__?.PUBLISH) return this.$message.warning('本站未启用私有订阅')
+      const includeHome = this.edition === 'work' && (!this.mobile || this.includeHome)
+      const url = alias || this.homeOnly || this.mobile ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
       if (alias || this.edition === 'work') {
-        if (!alias && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
+        if (!alias && includeHome && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
         this.generatedLinks.setLongUrl('')
-        if (this.form.clientType !== 'clash' || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
+        if ((!this.mobile && this.form.clientType !== 'clash') || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
             this.form.includeRemarks || this.form.excludeRemarks || this.form.customBackend || this.form.filename || this.form.subscriptionFetchUa || this.form.sort || this.form.appendType) {
-          this.$message.warning('请使用 Clash、统一分流内置模板和默认转换参数')
+          this.$message.warning('请使用统一分流内置模板和默认转换参数')
           return
         }
         const source = this.form.sourceSubUrl.trim()
@@ -462,7 +487,7 @@ export default {
           const result = await homeSubscription(source,this.home.trim(),url,async () => {
             const r = await this.$prompt('请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
             return r.value
-          },alias,this.edition,this.homeOnly)
+          },alias,this.edition,this.homeOnly,this.form.clientType,includeHome)
           if (source !== this.form.sourceSubUrl.trim()) return
           this.generatedLinks.setLongUrl(result)
           await this.copyToClipboard(result,'订阅链接已复制')

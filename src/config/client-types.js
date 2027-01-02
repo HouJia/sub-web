@@ -7,6 +7,7 @@ export const CLIENT_TYPES = {
   Mellow: "mellow",
   Surfboard: "surfboard",
   Loon: "loon",
+  Egern: "egern",
   singbox: "singbox",
   ss: "ss",
   ssd: "ssd",

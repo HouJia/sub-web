@@ -1,7 +1,7 @@
 import { recover } from './recoverProfile.mjs'
 import { load, JSON_SCHEMA } from 'js-yaml'
 
-export async function homeSubscription(source, home, conversion, authorize, personal=false, edition='work', homeOnly=false) {
+export async function homeSubscription(source, home, conversion, authorize, personal=false, edition='work', homeOnly=false,format='clash',includeHome=edition==='work') {
   const cfg = window.__SUB_WEB_CONFIG__ || {}
   if (!window.isSecureContext || location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') throw Error('请通过本站 HTTPS 入口使用家庭 SOCKS5')
   const headers = {'Content-Type':'application/json'}
@@ -10,7 +10,7 @@ export async function homeSubscription(source, home, conversion, authorize, pers
     try { u = new URL(home) } catch { throw Error('请粘贴完整的 socks5:// 链接') }
     if (u.protocol !== 'socks5:' || !u.hostname || !Number(u.port) || u.search || u.pathname && u.pathname !== '/') throw Error('请检查家庭 SOCKS5 的地址和端口')
   }
-  if (personal) headers['X-Subweb-Defaults']='1'
+  if (personal) headers['X-Subconverter-Defaults']='1'
   else {
     let key
     if (cfg.PRIVATE_PROFILE) {
@@ -42,12 +42,12 @@ export async function homeSubscription(source, home, conversion, authorize, pers
     sources = Object.values(data['proxy-providers'] || {}).map(p=>p.url)
     nodes = data.proxies || []
   }
-  const r = await fetch('/subw/profiles/v1/',{...options,method:'POST',headers,
-    body:JSON.stringify({sources,nodes,home,edition,alias,homeOnly})})
+  const r = await fetch('/subapi/profiles/v1/',{...options,method:'POST',headers,
+    body:JSON.stringify({sources,nodes,home,edition,alias,homeOnly,format,includeHome})})
   if (personal && r.status === 403) throw Error('订阅链接格式不正确')
   if (r.status === 422) throw Error('请填写该用户的家庭 SOCKS5，或选择详尽版')
   if (r.status !== 201) throw Error('发布失败，请核对权限、订阅源与家庭入口')
   const id = await r.text()
-  if (!/^[A-Za-z0-9_-]{43}\.yaml$/.test(id)) throw Error('发布结果异常')
-  return location.origin+'/subw/profiles/v1/'+id
+  if (!/^[A-Za-z0-9_-]{43}\.(?:yaml|conf)$/.test(id) || id.endsWith('.conf') !== ['loon','quanx'].includes(format)) throw Error('发布结果异常')
+  return location.origin+'/subapi/profiles/v1/'+id
 }
