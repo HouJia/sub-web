@@ -12,8 +12,7 @@ export async function homeSubscription(source, home, conversion, authorize, pers
   if (registered) headers['X-Subconverter-Defaults']='1'
   const authenticate = async () => {
     const key = (await authorize()).trim()
-    if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw Error('请填写订阅管理密钥')
-    headers.Authorization = 'Bearer ' + key
+    headers.Authorization = managementHeader(key)
     delete headers['X-Subconverter-Defaults']
   }
   if (!registered) await authenticate()
@@ -56,4 +55,11 @@ export function splitSources(source) {
     else throw Error('请检查订阅地址和节点协议')
   }
   return {sources, links}
+}
+
+export function managementHeader(value) {
+  if (/^[A-Za-z0-9_-]{43}$/.test(value)) return 'Bearer ' + value
+  if (value.length < 12 || value.length > 128 || /\s|:\/\//.test(value)) throw Error('请填写管理密钥或密码，不能使用订阅地址')
+  const bytes = new TextEncoder().encode(value)
+  return 'Password ' + btoa(String.fromCharCode(...bytes))
 }

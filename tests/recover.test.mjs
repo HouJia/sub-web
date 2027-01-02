@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {homeSubscription} from '../src/utils/homeSubscription.mjs'
+import {homeSubscription,managementHeader} from '../src/utils/homeSubscription.mjs'
 
 test('已登记输入由后端校验，未知组合请求独立密钥，链接不能充当管理密钥',async()=>{
  const saved=Object.getOwnPropertyDescriptors(globalThis)
@@ -30,4 +30,10 @@ test('已登记输入由后端校验，未知组合请求独立密钥，链接�
      else delete globalThis[name]
    }
  }
+})
+
+test('自设密码采用独立授权格式，拒绝短密码和链接',()=>{
+  assert.match(managementHeader('long-sample-password'),/^Password /)
+  assert.throws(()=>managementHeader('short'))
+  assert.throws(()=>managementHeader('https://example.test/address'))
 })

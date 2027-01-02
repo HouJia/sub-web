@@ -446,6 +446,10 @@ test('双版本纵排、客户端注释、分组线和 Anywhere 独立入口',as
     await expect(item).toContainText('（')
     await item.click()
     await expect(page.locator('.client-details span')).toHaveCount(3)
+    const template = page.locator('.template-link a')
+    if (['QuantumultX', 'Loon', 'Egern'].includes(name)) {
+      await expect(template).toHaveAttribute('href', /^https:\/\/gist\.githubusercontent\.com\/HouJia\/[a-f0-9]{32}\/raw\//)
+    } else await expect(template).toHaveCount(0)
     if(name==='Anywhere')await expect(page.locator('.client-details')).toContainText('.arrs')
   }
 })

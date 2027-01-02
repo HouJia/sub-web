@@ -57,6 +57,10 @@
                   <span>① {{ details[0] }} · {{ details[1] }}</span>
                   <span>② {{ details[2] }}</span>
                   <span>③ {{ details[3] }}</span>
+                  <div v-if="publicTemplate" class="template-link">
+                    <a :href="publicTemplate" target="_blank" rel="noopener noreferrer">查看公开模板（Gist）</a>
+                    <div>公开模板只有通用规则。导入私有配置请使用下方生成的订阅链接。</div>
+                  </div>
                 </div>
               </el-form-item>
 
@@ -266,7 +270,7 @@ import {
 
 // 导入配置
 import { CONSTANTS } from '@/config/constants';
-import { CLIENT_TYPES, CLIENT_GROUPS, profileFormat, clientLabel, clientDetails } from '@/config/client-types';
+import { CLIENT_TYPES, CLIENT_GROUPS, profileFormat, clientLabel, clientDetails, publicTemplates } from '@/config/client-types';
 import { SUBSCRIPTION_FETCH_UA_OPTIONS } from '@/config/subscription-fetch-ua';
 import { homeSubscription, nodeSchemes } from '@/utils/homeSubscription.mjs'
 import { REMOTE_CONFIGS, HOUJIA_DEFAULT_REMOTE_CONFIG } from '@/config/remote-configs';
@@ -380,6 +384,7 @@ export default {
       return intro + '，多个链接每行一个或用 | 分隔\n' + nodeSchemes.join(' / ')
     },
     details() { return clientDetails[this.form.clientType] },
+    publicTemplate() { return publicTemplates[this.form.clientType] },
     format() { return profileFormat(this.form.clientType) },
     managed() { return typeof window !== 'undefined' && !!window.__SUB_WEB_CONFIG__?.PUBLISH && CLIENT_GROUPS.常用.includes(this.form.clientType) },
     alias() { return /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) },
@@ -518,7 +523,7 @@ export default {
         this.publishing = true
         try {
           const result = await homeSubscription(source,this.home.trim(),url,async () => {
-            const r = await this.$prompt('请填写订阅管理密钥，新来源需填写来源名称。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
+            const r = await this.$prompt('请填写管理密码或密钥，新来源需填写来源名称。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
             return r.value
           },alias,this.edition,this.homeOnly,this.format,includeHome,this.sourceNames.split('|').map(s=>s.trim()))
           if (source !== this.form.sourceSubUrl.trim()) return
@@ -715,6 +720,13 @@ export default {
   font-variant-numeric: tabular-nums;
 }
 .versions dd { margin: 0; font-weight: 500; color: #263a56; }
+.template-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  flex-basis: 100%;
+}
+.template-link a { color: #2059b4; text-decoration: underline; }
 .client-details {
   display: flex;
   flex-wrap: wrap;

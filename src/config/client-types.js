@@ -31,8 +31,8 @@ export const profileFormat = type => type === 'mihomo' ? 'clash' : type
 
 
 // 这里描述当前导出内容，应用自身支持的协议可能更多。
-const clash = ['Mihomo', 'Clash YAML', 'VLESS、HY2、SOCKS5 等', 'OpenClash、ClashMac、Clash Verge']
-const mobile = ['HY2、SOCKS5', '完整配置，含策略组和分流规则']
+const clash = ['Mihomo', 'Clash YAML', 'VLESS、HY2、SOCKS5 等', 'OpenClash、ClashMac、Clash Verge、FlClash、ClashMi']
+const mobile = ['HY2、SOCKS5、部分 VLESS', '完整配置，含策略组和分流规则']
 export const clientDetails = {
   clash,
   anywhere: ['Anywhere 原生', '节点订阅', 'VLESS、HY2、SOCKS5 等', '路由单独导入 .arrs'],
@@ -60,3 +60,9 @@ export function clientLabel(type) {
   const [engine, format, protocols] = clientDetails[type]
   return [engine, format, protocols].join(' · ')
 }
+
+export const publicTemplates = Object.freeze({
+  quanx: 'https://gist.githubusercontent.com/HouJia/732a59a549af9436661ba7bfc3b8f63e/raw/QuantumultX.conf',
+  loon: 'https://gist.githubusercontent.com/HouJia/41d03c2b556c789e81ed4e078412352e/raw/Loon.conf',
+  egern: 'https://gist.githubusercontent.com/HouJia/11782542504efba6231ff7db0d0e432e/raw/Egern.yaml'
+})
