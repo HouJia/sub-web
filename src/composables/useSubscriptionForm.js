@@ -7,7 +7,7 @@ export function useSubscriptionForm() {
   return {
     form: createSubscriptionForm(),
     customParams: [],
-    advanced: '2'
+    advanced: '1'
   }
 }
 

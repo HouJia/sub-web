@@ -24,27 +24,35 @@
                 <el-radio v-model="advanced" value="2">进阶模式</el-radio>
               </el-form-item>
               <el-form-item label="订阅链接:">
-                <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3"
-                  :placeholder="'支持订阅或ss/ssr/vmess链接，多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
+                <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3" :disabled="publishing"
+                  :placeholder="'订阅地址、节点链接（含 SOCKS5）或账号简称。多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
-                <el-radio v-model="edition" value="home" :disabled="publishing || mobile">详尽版</el-radio>
+                <el-radio v-model="edition" value="home" :disabled="publishing || nativeOnly">详尽版</el-radio>
                 <el-radio v-model="edition" value="work" :disabled="publishing">精简版</el-radio>
               </el-form-item>
-              <el-form-item v-if="edition === 'work'" label="家庭 SOCKS5:">
-                <el-checkbox v-if="mobile" v-model="includeHome" :disabled="publishing">包含家庭 SOCKS5</el-checkbox>
-                <el-checkbox v-if="!mobile || includeHome" v-model="homeOnly" :disabled="publishing">仅使用家庭 SOCKS5</el-checkbox>
-                <el-input v-if="!mobile || includeHome" v-model="home" type="password" autocomplete="off" clearable
-                  :disabled="publishing || !secureHome" placeholder="家庭 SOCKS5 链接（可选）" />
-                <small v-if="!secureHome">家庭入口需要 HTTPS，请用本站安全地址打开。</small>
-                <small v-else-if="mobile && !includeHome">仅使用已登记的海外节点。</small>
-                <small v-else-if="homeOnly">可留空订阅链接，或用已登记的入口。</small>
-                <small v-else-if="home">已启用精简版。家庭入口仅用于本站私有订阅。</small>
+              <el-form-item v-if="managed && format !== 'shadowrocket'" label="家庭 SOCKS5:">
+                <div class="home-line">
+                  <el-checkbox v-model="homeOnly" :disabled="publishing">仅使用家庭 SOCKS5</el-checkbox>
+                  <el-input v-model="home" type="password" autocomplete="off" clearable
+                    :disabled="publishing || !secureHome" placeholder="家庭 SOCKS5 链接（可选）" />
+                </div>
+                <small v-if="!secureHome">请通过本站 HTTPS 地址生成订阅。</small>
+                <el-checkbox v-else-if="alias && !homeOnly && !home" v-model="includeHome"
+                  :disabled="publishing">包含家庭 SOCKS5</el-checkbox>
+              </el-form-item>
+              <el-form-item v-if="managed && sourceCount > 0" label="来源名称:">
+                <el-input v-model="sourceNames" placeholder="新来源请填写名称，多个名称用 | 分隔" />
               </el-form-item>
               <el-form-item label="客户端:">
-                <el-select v-model="form.clientType" style="width: 100%">
-                  <el-option v-for="(v, k) in options.clientTypes" :key="k" :label="k" :value="v"></el-option>
+                <el-select v-model="form.clientType" :disabled="publishing" style="width: 100%">
+                  <el-option-group v-for="(types, group) in clientGroups" :key="group" :label="group">
+                    <el-option v-for="type in types" :key="type" :label="clientName(type)" :value="type" />
+                  </el-option-group>
                 </el-select>
+                <small v-if="form.clientType === 'clash'">适用于 OpenClash、ClashMac、Clash Verge 等 Mihomo 客户端</small>
+                <small v-else-if="form.clientType === 'loon'">适用于 Loon 和 Loon Lite</small>
+                <small v-else-if="form.clientType === 'shadowrocket'">仅导出节点，家庭 SOCKS5 请在客户端单独配置。</small>
               </el-form-item>
 
               <div v-if="advanced === '2'">
@@ -160,7 +168,7 @@
                   </template>
                 </el-input>
               </el-form-item>
-              <el-form-item label="订阅短链:">
+              <el-form-item v-if="advanced === '2' || shortLinksEnabled" label="订阅短链:">
                 <el-input class="copy-content" disabled :model-value="curtomShortSubUrl">
                   <template #append>
                     <el-button :disabled="!curtomShortSubUrl" :icon="DocumentCopy" @click="copyToClipboard(curtomShortSubUrl)">复制</el-button>
@@ -176,8 +184,9 @@
                   :disabled="!canGenerateUrl">
                   生成订阅链接
                 </el-button>
+                <el-button v-if="managed" :disabled="publishing" @click="editing = true">编辑已有订阅</el-button>
                 <el-button
-                  :title="shortLinkHint"
+                  v-if="advanced === '2' || shortLinksEnabled" :title="shortLinkHint"
                   @click="makeShortUrlClick"
                   :loading="loading"
                   :disabled="!canGenerateShortUrl">
@@ -187,22 +196,22 @@
 
               <el-form-item class="actions-row" label-width="0px">
                 <el-button
-                  @click="dialogUploadConfigVisible = true"
+                  v-if="advanced === '2'" @click="dialogUploadConfigVisible = true"
                   :icon="UploadFilled"
                   :loading="loading">
                   上传配置
                 </el-button>
-                <el-button v-if="!mobile"
+                <el-button v-if="format === 'clash'"
                   @click="clashInstall"
                   :icon="Connection"
                   :disabled="!canImportClash">
                   一键导入 Clash
                 </el-button>
-                <el-button v-else-if="form.clientType !== 'quanx'" :disabled="!customSubUrl"
+                <el-button v-else-if="['loon','egern'].includes(format)" :disabled="!customSubUrl"
                   @click="importMobile">一键导入 {{ form.clientType === 'loon' ? 'Loon' : 'Egern' }}</el-button>
-                <span v-else>在 Quantumult X 的配置文件中粘贴订阅地址。</span>
+                <span v-else-if="format === 'quanx' && customSubUrl">在 Quantumult X 的配置文件中粘贴订阅地址。</span>
                 <el-button
-                  @click="dialogLoadConfigVisible = true"
+                  v-if="advanced === '2'" @click="dialogLoadConfigVisible = true"
                   :icon="CopyDocument"
                   :loading="loading">
                   从 URL 解析
@@ -213,6 +222,7 @@
         </el-card>
     </main>
 
+    <ProfileEditor v-if="editing" :address="customSubUrl" @close="editing = false" />
     <!-- 配置上传对话框 -->
     <ConfigUploadDialog
       v-model:visible="dialogUploadConfigVisible"
@@ -249,7 +259,7 @@ import {
 
 // 导入配置
 import { CONSTANTS } from '@/config/constants';
-import { CLIENT_TYPES } from '@/config/client-types';
+import { CLIENT_TYPES, CLIENT_GROUPS, profileFormat } from '@/config/client-types';
 import { SUBSCRIPTION_FETCH_UA_OPTIONS } from '@/config/subscription-fetch-ua';
 import { homeSubscription } from '@/utils/homeSubscription.mjs'
 import { REMOTE_CONFIGS, HOUJIA_DEFAULT_REMOTE_CONFIG } from '@/config/remote-configs';
@@ -270,12 +280,14 @@ import { ShortUrlService, shortLinksEnabled, shortLinkNotice } from '@/services/
 import { ConfigUploadService } from '@/services/configUploadService';
 
 // 导入组件
+import ProfileEditor from '@/components/ProfileEditor.vue'
 import ConfigUploadDialog from '@/components/ConfigUploadDialog.vue';
 import UrlParseDialog from '@/components/UrlParseDialog.vue';
 
 export default {
   name: 'Subconverter',
   components: {
+    ProfileEditor,
     ConfigUploadDialog,
     UrlParseDialog,
       Plus
@@ -295,6 +307,10 @@ export default {
       // 状态
       webVersion: import.meta.env.VITE_BUILD_VERSION,
       backendVersion: "",
+      editing: false,
+      sourceNames: "",
+      clientGroups: CLIENT_GROUPS,
+      shortLinksEnabled,
       home: '',
       homeOnly: false,
       edition: typeof window !== 'undefined' && window.__SUB_WEB_CONFIG__?.PUBLISH ? 'work' : 'home',
@@ -353,13 +369,18 @@ export default {
       return shortLinksEnabled && this.customSubUrl.length > 0 && !this.loading;
     },
 
+    format() { return profileFormat(this.form.clientType) },
+    managed() { return typeof window !== 'undefined' && !!window.__SUB_WEB_CONFIG__?.PUBLISH && CLIENT_GROUPS.常用.includes(this.form.clientType) },
+    alias() { return /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) },
+    sourceCount() { return this.form.sourceSubUrl.split(/[|\n]/).filter(x=>/^https:\/\//i.test(x.trim())).length },
+    nativeOnly() { return this.format !== 'clash' && this.managed },
     mobile() {
       return ['quanx', 'loon', 'egern'].includes(this.form.clientType)
     },
     canGenerateUrl() {
       const hasSource = this.form.sourceSubUrl.trim().length > 0
       return !this.publishing && this.form.clientType &&
-        (hasSource || (this.edition === 'work' && this.homeOnly && this.home.trim()));
+        (hasSource || (this.homeOnly && this.home.trim()));
     },
 
     canImportClash() {
@@ -380,18 +401,18 @@ export default {
   },
   watch: {
     'form.clientType'() {
-      if (this.mobile) this.edition = 'work'
+      if (this.format === 'shadowrocket') this.includeHome = false
+      if (this.nativeOnly) this.edition = 'work'
       this.generatedLinks.setLongUrl('')
     },
     includeHome() {
-      this.homeOnly = false
-      this.home = ''
       this.generatedLinks.setLongUrl('')
     },
     homeOnly() { this.generatedLinks.setLongUrl('') },
-    edition() { this.homeOnly = false; this.home = ''; this.generatedLinks.setLongUrl('') },
+    edition() { this.generatedLinks.setLongUrl('') },
     home() { this.generatedLinks.setLongUrl('') },
-    'form.sourceSubUrl'() { this.generatedLinks.setLongUrl('') },
+    sourceNames() { this.generatedLinks.setLongUrl('') },
+    'form.sourceSubUrl'() { this.sourceNames = ''; this.generatedLinks.setLongUrl('') },
     dialogUploadConfigVisible(visible) {
       if (!visible) {
         this.uploadResultUrl = "";
@@ -407,7 +428,7 @@ export default {
     if (!CONSTANTS.USE_STORAGE) {
       try { localStorage.removeItem('sourceSubUrl') } catch { /* 浏览器可能禁止存储 */ }
     }
-    if (CONSTANTS.USE_STORAGE) {
+    if (CONSTANTS.USE_STORAGE && !window.__SUB_WEB_CONFIG__?.PUBLISH) {
       const cachedUrl = getLocalStorageItem('sourceSubUrl');
       if (cachedUrl) {
         this.form.sourceSubUrl = cachedUrl;
@@ -459,24 +480,20 @@ export default {
       window.open('clash://install-config?url=' + encodeURIComponent(this.generatedLinks.importUrl))
     },
 
+    clientName(type) { return Object.keys(CLIENT_TYPES).find(key => CLIENT_TYPES[key] === type) },
     async makeUrlClick() {
-      if (/socks5?:\/\//i.test(this.form.sourceSubUrl)) {
-        this.generatedLinks.setLongUrl('')
-        this.$message.warning('请选择精简版，在家庭 SOCKS5 输入框填写')
-        return false
-      }
-      const alias = /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim())
+      const alias = this.alias
       if (alias && !window.__SUB_WEB_CONFIG__?.PUBLISH) return this.$message.warning('订阅链接格式不正确')
       if (this.homeOnly && !alias && this.form.sourceSubUrl.trim()) {
         return this.$message.warning('仅使用家庭 SOCKS5 时，请清空订阅链接')
       }
       if (this.mobile && !window.__SUB_WEB_CONFIG__?.PUBLISH) return this.$message.warning('本站未启用私有订阅')
-      const includeHome = this.edition === 'work' && (!this.mobile || this.includeHome)
-      const url = alias || this.homeOnly || this.mobile ? '' : this.makeUrl(this.form, this.advanced, this.customParams)
-      if (alias || this.edition === 'work') {
-        if (!alias && includeHome && !this.home.trim()) return this.$message.warning('请填写家庭 SOCKS5 链接')
+      const includeHome = Boolean(this.home.trim() || this.homeOnly || (alias && this.includeHome))
+      const url = this.managed ? '' : this.makeUrl({...this.form,clientType:this.format}, this.advanced, this.customParams)
+      if (this.managed) {
+        if (this.format === 'shadowrocket' && includeHome) return this.$message.warning('请先清空家庭地址或改用 Clash')
         this.generatedLinks.setLongUrl('')
-        if ((!this.mobile && this.form.clientType !== 'clash') || this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
+        if (this.form.remoteConfig !== HOUJIA_DEFAULT_REMOTE_CONFIG || this.form.nodeList ||
             this.form.includeRemarks || this.form.excludeRemarks || this.form.customBackend || this.form.filename || this.form.subscriptionFetchUa || this.form.sort || this.form.appendType) {
           this.$message.warning('请使用统一分流内置模板和默认转换参数')
           return
@@ -485,9 +502,9 @@ export default {
         this.publishing = true
         try {
           const result = await homeSubscription(source,this.home.trim(),url,async () => {
-            const r = await this.$prompt('请粘贴已登记的原订阅链接，仅在浏览器内计算凭证。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
+            const r = await this.$prompt('请填写订阅管理密钥，新来源需填写来源名称。','验证发布权限',{inputType:'password',confirmButtonText:'生成',cancelButtonText:'取消'})
             return r.value
-          },alias,this.edition,this.homeOnly,this.form.clientType,includeHome)
+          },alias,this.edition,this.homeOnly,this.format,includeHome,this.sourceNames.split('|').map(s=>s.trim()))
           if (source !== this.form.sourceSubUrl.trim()) return
           this.generatedLinks.setLongUrl(result)
           await this.copyToClipboard(result,'订阅链接已复制')
@@ -581,6 +598,7 @@ export default {
           this.$message.error(result.message)
           return false
         }
+        this.advanced = '2'
         this.form = result.form
         this.customParams = result.customParams
         this.dialogLoadConfigVisible = false
@@ -627,7 +645,7 @@ export default {
 
     // 表单相关方法
     saveSubUrl() {
-      if (this.edition !== 'work' && !/^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) && !/socks5?:/i.test(this.form.sourceSubUrl)) saveSubscriptionUrl(this.form);
+      if (!this.managed && this.edition !== 'work' && !/^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) && !/socks5?:/i.test(this.form.sourceSubUrl)) saveSubscriptionUrl(this.form);
     },
 
     addCustomParam() {
@@ -679,6 +697,13 @@ export default {
 .subconverter-form :deep(.el-divider) { margin: 18px 0; }
 .subconverter-form :deep(.el-textarea__inner) { padding: 9px 12px; }
 .subconverter-form :deep(.el-radio) { margin-right: 22px; }
+.home-line { display: flex; align-items: center; gap: 16px; width: 100%; }
+.home-line :deep(.el-checkbox) { flex: none; margin: 0; }
+.home-line :deep(.el-input) { min-width: 0; flex: 1; }
+@media (max-width: 480px) {
+  .home-line { gap: 8px; }
+  .home-line :deep(.el-checkbox__label) { font-size: 12px; }
+}
 .actions-row :deep(.el-button) { min-width: 128px; height: 36px; }
 .actions-row + .actions-row :deep(.el-button) { min-width: 0; height: 32px; }
 

@@ -9,7 +9,7 @@ export const validateSubUrl = (url) => {
   }
 
   // 检查是否包含有效的协议或节点信息
-  const hasValidFormat = /^(ss|ssr|vmess|trojan|hysteria|tuic|sip008|vless):\/\//.test(url) ||
+  const hasValidFormat = /^(ss|ssr|vmess|trojan|hysteria2?|hy2|tuic|sip008|vless|anytls|socks5?):\/\//.test(url) ||
                          /^https?:\/\//.test(url) ||
                          /^(?=.*[a-zA-Z])(?=.*\d)[a-zA-Z0-9]+$/.test(url);
 

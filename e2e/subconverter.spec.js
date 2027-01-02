@@ -33,7 +33,7 @@ const test = base.extend({
   }
 })
 
-const sourceInput = page => page.getByPlaceholder('支持订阅或ss/ssr/vmess链接')
+const sourceInput = page => page.getByPlaceholder('订阅地址、节点链接')
 const includeInput = page => page.getByPlaceholder('节点名包含的关键字')
 const linkInput = (page, label) => page.locator('.el-form-item', { hasText: label }).locator('input')
 const clipboard = page => page.evaluate(() => navigator.clipboard.readText())
@@ -48,6 +48,7 @@ async function generateLink(page) {
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
+  await page.getByText('进阶模式',{exact:true}).click()
   await expect(page.locator('.versions')).toContainText(/Subweb v0\.1\.0/)
   await expect(page.locator('.versions')).toContainText('SubConverter v0.9.0-e2e')
   await expect(page.getByRole('link', { name: 'Subweb GitHub 仓库' })).toHaveAttribute('href', 'https://github.com/HouJia/sub-web')
@@ -237,11 +238,10 @@ test('默认不缓存订阅地址', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('sourceSubUrl'))).toBeNull()
 })
 
-test('家庭入口不写入转换链接', async ({ page }) => {
+test('普通 SOCKS5 节点支持直连转换链接', async ({ page }) => {
   await sourceInput(page).fill('socks5://demo:sample@home.example.org:1080')
   await page.getByRole('button', { name: '生成订阅链接' }).click()
-  await expect(page.getByText(/请选择精简版/)).toBeVisible()
-  await expect(linkInput(page, '定制订阅:')).toHaveValue('')
+  await expect(linkInput(page, '定制订阅:')).toHaveValue(/socks5%3A/i)
 })
 
 test('已登记组合自动授权新建，仅向同源私有服务提交', async ({page}) => {
@@ -258,7 +258,7 @@ test('已登记组合自动授权新建，仅向同源私有服务提交', async
   page.on('request',r=>{if(/canary|terminal-profile/.test(r.url()+(new URL(r.url()).pathname==='/subapi/profiles/v1/'?'':r.postData()||'')))leaks.push(true)})
   await sourceInput(page).fill(source)
   await page.getByText('详尽版',{exact:true}).click()
-  await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(0)
+  await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveCount(1)
   await page.getByText('精简版',{exact:true}).click()
   await page.getByPlaceholder(/家庭 SOCKS5 链接/).fill(home)
   await expect(page.locator('.restore,.local-profile,.local-file')).toHaveCount(0)
@@ -269,7 +269,7 @@ test('已登记组合自动授权新建，仅向同源私有服务提交', async
   await page.getByText('详尽版',{exact:true}).click()
   await expect(linkInput(page,'定制订阅:')).toHaveValue('')
   await page.getByText('精简版',{exact:true}).click()
-  await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveValue('')
+  await expect(page.getByPlaceholder(/家庭 SOCKS5 链接/)).toHaveValue(home)
   expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).not.toMatch(/canary|terminal-profile/)
   expect(leaks).toEqual([])
 })
@@ -369,4 +369,58 @@ test('三款手机客户端使用专属地址，切换家庭入口后清除旧�
     await expect.poll(()=>requests.at(-1)?.includeHome).toBe(false)
     await label.click()
   }
+})
+
+test('默认基础模式，第三方 SOCKS 与家庭入口同行独立提交', async ({page})=>{
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__={PUBLISH:true}'}))
+  await page.reload()
+  await expect(page.getByText('基础模式',{exact:true}).locator('..').locator('input')).toBeChecked()
+  const home=page.getByPlaceholder(/家庭 SOCKS5 链接/)
+  const button=page.getByText('仅使用家庭 SOCKS5',{exact:true})
+  expect(Math.abs((await home.boundingBox()).y-(await button.boundingBox()).y)).toBeLessThan(14)
+  const node='socks5://third.example:1080#office'
+  const family='socks5://home.example:1080'
+  await sourceInput(page).fill(node)
+  await home.fill(family)
+  await page.getByText('详尽版',{exact:true}).click()
+  await expect(home).toHaveValue(family)
+  const data=[]
+  await page.route('**/profiles/v1/',r=>{
+    data.push(r.request().postDataJSON())
+    return r.fulfill({status:201,body:'s'.repeat(43)+'.yaml'})
+  })
+  await page.getByRole('button',{name:'生成订阅链接'}).click()
+  await page.locator('.el-message-box input').fill('a'.repeat(43))
+  await page.locator('.el-message-box').getByRole('button',{name:'生成',exact:true}).click()
+  await expect.poll(()=>data.length).toBe(1)
+  expect(data[0]).toMatchObject({links:[node],home:family,edition:'home',homeOnly:false})
+})
+
+test('预览后原址更新，编辑密钥不进入链接', async ({page})=>{
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__={PUBLISH:true}'}))
+  await page.reload()
+  const address = new URL('/subapi/profiles/v1/'+'t'.repeat(43)+'.yaml',page.url()).href
+  const calls=[]
+  await page.route('**/profiles/v1/**',r=>{
+    const q=r.request()
+    calls.push([q.method(),q.url(),q.headers()['if-match'],q.postDataJSON()])
+    const input={sources:[SOURCE],home:'',format:'clash',edition:'work'}
+    return r.fulfill({json:q.url().endsWith('/edit')?{input,revision:'first'}:{revision:'second',sources:1}})
+  })
+  await page.getByRole('button',{name:'编辑已有订阅'}).click()
+  const dialog=page.getByRole('dialog')
+  await dialog.locator('input').first().fill(address)
+  await dialog.locator('input[type=password]').fill('k'.repeat(43))
+  await dialog.getByText('读取配置').click()
+  await expect(dialog.locator('textarea')).toHaveValue(SOURCE)
+  await dialog.locator('textarea').fill('https://example.org/new')
+  await dialog.getByText('预览',{exact:true}).click()
+  const save=dialog.getByRole('button',{name:'更新原链接'})
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(dialog.getByText(/已更新/)).toBeVisible()
+  expect(calls.map(x=>x[0])).toEqual(['POST','POST','PUT'])
+  expect(calls[2].slice(1,3)).toEqual([address,'first'])
+  expect(calls[2][3].sources).toEqual(['https://example.org/new'])
+  expect(JSON.stringify(calls)).not.toContain('k'.repeat(43))
 })
