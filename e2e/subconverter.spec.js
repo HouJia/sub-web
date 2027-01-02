@@ -33,7 +33,7 @@ const test = base.extend({
   }
 })
 
-const sourceInput = page => page.getByPlaceholder('订阅地址、节点链接')
+const sourceInput = page => page.getByPlaceholder(/订阅地址.*节点链接/)
 const includeInput = page => page.getByPlaceholder('节点名包含的关键字')
 const linkInput = (page, label) => page.locator('.el-form-item', { hasText: label }).locator('input')
 const clipboard = page => page.evaluate(() => navigator.clipboard.readText())
@@ -378,6 +378,8 @@ test('默认基础模式，第三方 SOCKS 与家庭入口同行独立提交', a
   const home=page.getByPlaceholder(/家庭 SOCKS5 链接/)
   const button=page.getByText('仅使用家庭 SOCKS5',{exact:true})
   expect(Math.abs((await home.boundingBox()).y-(await button.boundingBox()).y)).toBeLessThan(14)
+  const hint=await sourceInput(page).getAttribute('placeholder')
+  expect(hint.split('\n')[1].split(' / ')).toEqual(['ss','ssr','vmess','vless','trojan','hysteria2','hy2','tuic','anytls','socks','socks5'])
   const node='socks5://third.example:1080#office'
   const family='socks5://home.example:1080'
   await sourceInput(page).fill(node)

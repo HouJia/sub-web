@@ -25,7 +25,7 @@
               </el-form-item>
               <el-form-item label="订阅链接:">
                 <el-input v-model="form.sourceSubUrl" type="textarea" :rows="3" :disabled="publishing"
-                  :placeholder="'订阅地址、节点链接（含 SOCKS5）或账号简称。多个链接每行一个或用 | 分隔'" autocomplete="off" @blur="saveSubUrl" />
+                  :placeholder="sourceHint" autocomplete="off" @blur="saveSubUrl" />
               </el-form-item>
               <el-form-item label="订阅版本:">
                 <el-radio v-model="edition" value="home" :disabled="publishing || nativeOnly">详尽版</el-radio>
@@ -261,7 +261,7 @@ import {
 import { CONSTANTS } from '@/config/constants';
 import { CLIENT_TYPES, CLIENT_GROUPS, profileFormat } from '@/config/client-types';
 import { SUBSCRIPTION_FETCH_UA_OPTIONS } from '@/config/subscription-fetch-ua';
-import { homeSubscription } from '@/utils/homeSubscription.mjs'
+import { homeSubscription, nodeSchemes } from '@/utils/homeSubscription.mjs'
 import { REMOTE_CONFIGS, HOUJIA_DEFAULT_REMOTE_CONFIG } from '@/config/remote-configs';
 
 // 导入Composables
@@ -369,6 +369,10 @@ export default {
       return shortLinksEnabled && this.customSubUrl.length > 0 && !this.loading;
     },
 
+    sourceHint() {
+      const intro = this.managed ? 'HTTPS 订阅地址、账号简称或节点链接' : '订阅地址或节点链接'
+      return intro + '，多个链接每行一个或用 | 分隔\n' + nodeSchemes.join(' / ')
+    },
     format() { return profileFormat(this.form.clientType) },
     managed() { return typeof window !== 'undefined' && !!window.__SUB_WEB_CONFIG__?.PUBLISH && CLIENT_GROUPS.常用.includes(this.form.clientType) },
     alias() { return /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) },
@@ -697,6 +701,7 @@ export default {
 .subconverter-form :deep(.el-divider) { margin: 18px 0; }
 .subconverter-form :deep(.el-textarea__inner) { padding: 9px 12px; }
 .subconverter-form :deep(.el-radio) { margin-right: 22px; }
+.subconverter-form :deep(.el-textarea__inner::placeholder) { color: #69788c; }
 .home-line { display: flex; align-items: center; gap: 16px; width: 100%; }
 .home-line :deep(.el-checkbox) { flex: none; margin: 0; }
 .home-line :deep(.el-input) { min-width: 0; flex: 1; }

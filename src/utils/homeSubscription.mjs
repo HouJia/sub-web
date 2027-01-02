@@ -47,12 +47,17 @@ export async function homeSubscription(source, home, conversion, authorize, pers
 }
 
 
+export const nodeSchemes = Object.freeze([
+  'ss', 'ssr', 'vmess', 'vless', 'trojan', 'hysteria2', 'hy2', 'tuic', 'anytls', 'socks', 'socks5'
+])
+
 export function splitSources(source) {
   const sources = []
   const links = []
   for (const item of source.split(/[|\n]/).map(x => x.trim()).filter(Boolean)) {
-    if (/^https:\/\//i.test(item)) sources.push(item)
-    else if (/^(?:ss|ssr|vmess|vless|hysteria2|hy2|trojan|tuic|anytls|socks5?):\/\//i.test(item)) links.push(item)
+    const scheme = item.match(/^([a-z0-9]+):\/\//i)?.[1].toLowerCase()
+    if (scheme === 'https') sources.push(item)
+    else if (nodeSchemes.includes(scheme)) links.push(item)
     else throw Error('请检查订阅地址和节点协议')
   }
   return {sources, links}
