@@ -13,11 +13,11 @@ export class BackendService {
    */
   static async getBackendVersion($axios, backend = CONSTANTS.DEFAULT_BACKEND) {
     // 去掉查询参数和末尾的 /sub，得到版本 API 路径
-    const versionApiUrl = backend.split('?')[0].replace(/\/sub$/, '') + "/version";
+    const versionApiUrl = backend.split(/[?#]/)[0].replace(/\/+$/, '').replace(/\/sub$/i, '') + "/version";
 
     for (const endpoint of [versionApiUrl, versionApiUrl + ".txt"]) {
       try {
-        const { data } = await $axios.get(endpoint)
+        const { data } = await $axios.get(endpoint, {headers:{Accept:'text/plain, */*'}})
         if (typeof data === 'string' && data.trim() && !/^\s*</.test(data)) {
           return formatVersion(data.replace(/^SubConverter-Extended\s+/i, ''))
         }

@@ -11,10 +11,10 @@
                   <svg-icon icon-class="github" />
                 </a>
               </div>
-              <div class="versions">
-                <span>Subweb <b>{{ webVersion }}</b></span>
-                <span>SubConverter <b>{{ backendVersion || '未获取' }}</b></span>
-              </div>
+              <dl class="versions">
+                <dt>Subweb</dt><dd>{{ webVersion }}</dd>
+                <dt>SubConverter</dt><dd>{{ backendVersion || '未获取' }}</dd>
+              </dl>
             </header>
           </template>
           <el-container>
@@ -45,14 +45,19 @@
                 <el-input v-model="sourceNames" placeholder="新来源请填写名称，多个名称用 | 分隔" />
               </el-form-item>
               <el-form-item label="客户端:">
-                <el-select v-model="form.clientType" :disabled="publishing" style="width: 100%">
+                <el-select v-model="form.clientType" popper-class="client-menu" :disabled="publishing" style="width: 100%">
                   <el-option-group v-for="(types, group) in clientGroups" :key="group" :label="group">
-                    <el-option v-for="type in types" :key="type" :label="clientName(type)" :value="type" />
+                    <el-option v-for="type in types" :key="type" :label="clientName(type)" :value="type">
+                      <span class="client-name">{{ clientName(type) }}</span>
+                      <span class="client-note">（{{ clientLabel(type) }}）</span>
+                    </el-option>
                   </el-option-group>
                 </el-select>
-                <small v-if="form.clientType === 'clash'">适用于 OpenClash、ClashMac、Clash Verge 等 Mihomo 客户端</small>
-                <small v-else-if="form.clientType === 'loon'">适用于 Loon 和 Loon Lite</small>
-                <small v-else-if="form.clientType === 'shadowrocket'">仅导出节点，家庭 SOCKS5 请在客户端单独配置。</small>
+                <div v-if="details" class="client-details">
+                  <span>① {{ details[0] }} · {{ details[1] }}</span>
+                  <span>② {{ details[2] }}</span>
+                  <span>③ {{ details[3] }}</span>
+                </div>
               </el-form-item>
 
               <div v-if="advanced === '2'">
@@ -207,7 +212,9 @@
                   :disabled="!canImportClash">
                   一键导入 Clash
                 </el-button>
-                <el-button v-else-if="['loon','egern'].includes(format)" :disabled="!customSubUrl"
+                <el-button v-else-if="format === 'anywhere'" :disabled="!customSubUrl"
+                  @click="importMobile">导入 Anywhere 节点</el-button>
+                <el-button v-else-if="['loon','egern'].includes(format)"  :disabled="!customSubUrl"
                   @click="importMobile">一键导入 {{ form.clientType === 'loon' ? 'Loon' : 'Egern' }}</el-button>
                 <span v-else-if="format === 'quanx' && customSubUrl">在 Quantumult X 的配置文件中粘贴订阅地址。</span>
                 <el-button
@@ -259,7 +266,7 @@ import {
 
 // 导入配置
 import { CONSTANTS } from '@/config/constants';
-import { CLIENT_TYPES, CLIENT_GROUPS, profileFormat } from '@/config/client-types';
+import { CLIENT_TYPES, CLIENT_GROUPS, profileFormat, clientLabel, clientDetails } from '@/config/client-types';
 import { SUBSCRIPTION_FETCH_UA_OPTIONS } from '@/config/subscription-fetch-ua';
 import { homeSubscription, nodeSchemes } from '@/utils/homeSubscription.mjs'
 import { REMOTE_CONFIGS, HOUJIA_DEFAULT_REMOTE_CONFIG } from '@/config/remote-configs';
@@ -298,7 +305,6 @@ export default {
     return {
       // 配置选项
       options: {
-        clientTypes: CLIENT_TYPES,
         backendOptions: [{ value: CONSTANTS.DEFAULT_BACKEND || "http://127.0.0.1:25500/sub?" }],
         subscriptionFetchUa: SUBSCRIPTION_FETCH_UA_OPTIONS,
         remoteConfig: REMOTE_CONFIGS
@@ -373,13 +379,14 @@ export default {
       const intro = this.managed ? 'HTTPS 订阅地址、账号简称或节点链接' : '订阅地址或节点链接'
       return intro + '，多个链接每行一个或用 | 分隔\n' + nodeSchemes.join(' / ')
     },
+    details() { return clientDetails[this.form.clientType] },
     format() { return profileFormat(this.form.clientType) },
     managed() { return typeof window !== 'undefined' && !!window.__SUB_WEB_CONFIG__?.PUBLISH && CLIENT_GROUPS.常用.includes(this.form.clientType) },
     alias() { return /^[a-z][a-z0-9_-]{1,31}$/i.test(this.form.sourceSubUrl.trim()) },
     sourceCount() { return this.form.sourceSubUrl.split(/[|\n]/).filter(x=>/^https:\/\//i.test(x.trim())).length },
     nativeOnly() { return this.format !== 'clash' && this.managed },
     mobile() {
-      return ['quanx', 'loon', 'egern'].includes(this.form.clientType)
+      return ['quanx', 'loon', 'egern', 'anywhere'].includes(this.form.clientType)
     },
     canGenerateUrl() {
       const hasSource = this.form.sourceSubUrl.trim().length > 0
@@ -471,6 +478,10 @@ export default {
     },
 
     importMobile() {
+      if (this.format === 'anywhere') {
+        window.location.assign('anywhere://add-proxy?link=' + this.customSubUrl)
+        return
+      }
       const url = encodeURIComponent(this.customSubUrl)
       const scheme = this.form.clientType === 'loon' ? 'loon://import?sub=' : 'egern:/profiles/new?url='
       window.location.assign(scheme + url)
@@ -484,6 +495,7 @@ export default {
       window.open('clash://install-config?url=' + encodeURIComponent(this.generatedLinks.importUrl))
     },
 
+    clientLabel,
     clientName(type) { return Object.keys(CLIENT_TYPES).find(key => CLIENT_TYPES[key] === type) },
     async makeUrlClick() {
       const alias = this.alias
@@ -683,7 +695,7 @@ export default {
 }
 .workspace :deep(.el-card__header) { padding: 18px 26px; }
 .workspace :deep(.el-card__body) { padding: 20px 26px 16px; }
-.topbar, .brand, .versions {
+.topbar, .brand {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -692,8 +704,42 @@ export default {
 .brand h1 { margin: 0; font-size: 19px; color: #1d293b; }
 .brand a { display: inline-flex; color: #37465a; font-size: 18px; }
 .brand a:hover { color: var(--el-color-primary); }
-.versions { font-size: 12px; color: #5b697e; font-variant-numeric: tabular-nums; }
-.versions b { font-weight: 500; color: #263a56; }
+.versions {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 3px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #5b697e;
+  font-variant-numeric: tabular-nums;
+}
+.versions dd { margin: 0; font-weight: 500; color: #263a56; }
+.client-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #52657c;
+}
+:global(.client-menu .el-select-group__title) { color: #405570; font-weight: 600; }
+:global(.client-menu .el-select-group__wrap + .el-select-group__wrap) {
+  margin-top: 6px;
+  border-top: 1px solid #c5d2e3;
+  padding-top: 6px;
+}
+:global(.client-menu .el-select-group__wrap::after) { display: none; }
+:global(.client-menu .el-select-dropdown__item) {
+  height: auto;
+  min-height: 36px;
+  line-height: 1.55;
+  padding-block: 8px;
+  white-space: normal;
+}
+:global(.client-menu .client-note) { color: #65758a; font-size: 12px; }
+:global(.client-menu .el-select-dropdown__item.is-selected .client-note) { color: #2156a5; }
 .subconverter-form :deep(.el-form-item) { margin-bottom: 12px; }
 .subconverter-form :deep(.el-form-item__label) { font-weight: 500; color: #3e4d63; }
 .subconverter-form :deep(.el-input__wrapper),
@@ -734,7 +780,7 @@ export default {
   .workspace :deep(.el-card__header),
   .workspace :deep(.el-card__body) { padding: 14px; }
   .topbar { gap: 9px; }
-  .versions { gap: 10px; flex-wrap: wrap; font-size: 11px; }
+  .versions { gap: 2px 8px; font-size: 11px; }
   .subconverter-form :deep(.el-form-item) {
     display: block;
   }

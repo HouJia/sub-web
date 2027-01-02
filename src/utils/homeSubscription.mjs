@@ -41,7 +41,7 @@ export async function homeSubscription(source, home, conversion, authorize, pers
   if (r.status === 422) throw Error('请填写家庭 SOCKS5 或取消家庭节点选项')
   if (r.status !== 201) throw Error('发布失败，请检查来源名称、节点格式和家庭地址')
   const id = await r.text()
-  const suffix = ['loon','quanx','shadowrocket'].includes(format) ? 'conf' : ['singbox','xray'].includes(format) ? 'json' : 'yaml'
+  const suffix = ['loon','quanx','shadowrocket','anywhere'].includes(format) ? 'conf' : ['singbox','xray'].includes(format) ? 'json' : 'yaml'
   if (!/^[A-Za-z0-9_-]{43}\.(?:yaml|conf|json)$/.test(id) || !id.endsWith('.'+suffix)) throw Error('发布结果异常')
   return location.origin+'/subapi/profiles/v1/'+id
 }

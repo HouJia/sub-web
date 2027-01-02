@@ -49,8 +49,8 @@ async function generateLink(page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByText('进阶模式',{exact:true}).click()
-  await expect(page.locator('.versions')).toContainText(/Subweb v0\.1\.0/)
-  await expect(page.locator('.versions')).toContainText('SubConverter v0.9.0-e2e')
+  await expect(page.locator('.versions dd').first()).toContainText(/v0\.1\.0/)
+  await expect(page.locator('.versions dd').last()).toHaveText('v0.9.0-e2e')
   await expect(page.getByRole('link', { name: 'Subweb GitHub 仓库' })).toHaveAttribute('href', 'https://github.com/HouJia/sub-web')
 })
 
@@ -357,7 +357,7 @@ test('三款手机客户端使用专属地址，切换家庭入口后清除旧�
   await sourceInput(page).fill('alpha')
   for(const [name,format] of [['QuantumultX','quanx'],['Loon','loon'],['Egern','egern']]){
     await page.locator('.el-form-item').filter({hasText:'客户端:'}).locator('.el-select').click()
-    await page.getByRole('option',{name,exact:true}).click()
+    await page.getByRole('option',{name:new RegExp('^'+name)}).click()
     await expect(page.getByText('精简版',{exact:true}).locator('..').locator('input')).toBeChecked()
     await page.getByRole('button',{name:'生成订阅链接'}).click()
     await expect.poll(()=>requests.at(-1)?.format).toBe(format)
@@ -425,4 +425,25 @@ test('预览后原址更新，编辑密钥不进入链接', async ({page})=>{
   expect(calls[2].slice(1,3)).toEqual([address,'first'])
   expect(calls[2][3].sources).toEqual(['https://example.org/new'])
   expect(JSON.stringify(calls)).not.toContain('k'.repeat(43))
+})
+
+test('双版本纵排、客户端注释、分组线和 Anywhere 独立入口',async({page})=>{
+  await page.route('**/config.js',r=>r.fulfill({contentType:'application/javascript',body:'window.__SUB_WEB_CONFIG__={PUBLISH:true}'}))
+  await page.reload()
+  const versions=page.locator('.versions dd')
+  const boxes=await versions.evaluateAll(items=>items.map(i=>i.getBoundingClientRect().toJSON()))
+  expect(boxes[0].x).toBe(boxes[1].x)
+  expect(boxes[0].y).toBeLessThan(boxes[1].y)
+  const select=page.locator('.el-select').first()
+  for(const name of ['Anywhere','QuantumultX','Loon','Egern','Everywhere · Xray']){
+    await select.click()
+    const options=page.locator('.client-menu .el-select-group__wrap')
+    await expect(options).toHaveCount(2)
+    await expect(options.last()).toHaveCSS('border-top-style','solid')
+    const item=page.getByRole('option',{name:new RegExp('^'+name)})
+    await expect(item).toContainText('（')
+    await item.click()
+    await expect(page.locator('.client-details span')).toHaveCount(3)
+    if(name==='Anywhere')await expect(page.locator('.client-details')).toContainText('.arrs')
+  }
 })
